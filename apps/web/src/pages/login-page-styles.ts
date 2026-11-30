@@ -11,7 +11,9 @@ export const loginPageSx: SxProps<Theme> = {
   position: 'relative',
   overflow: 'hidden',
   minHeight: '100vh',
-  bgcolor: 'brand.ink',
+  bgcolor: 'pastel.lavender.main',
+  backgroundImage: (theme) =>
+    `linear-gradient(135deg, ${theme.palette.pastel.lavender.main} 0%, ${theme.palette.pastel.sky.main} 50%, ${theme.palette.pastel.rose.main} 100%)`,
 };
 
 export const loginBackdropSx: SxProps<Theme> = {

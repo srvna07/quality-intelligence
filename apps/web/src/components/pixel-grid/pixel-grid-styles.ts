@@ -4,11 +4,11 @@ import { GRID_COLUMNS, TILE_FADE_MS } from './pixel-patterns';
 
 const CELL_SIZE_PX = 88;
 const GRID_OFFSET_PX = -24;
-const GRID_LINE_OPACITY = 0.09;
-const EMPTY_HOVER_OPACITY = 0.07;
+const GRID_LINE_OPACITY = 0.14;
+const EMPTY_HOVER_OPACITY = 0.08;
 const TILE_HOVER_SCALE = 1.08;
 const TILE_FADE_SCALE = 0.6;
-const TILE_GLOW_OPACITY = 0.35;
+const TILE_GLOW_OPACITY = 0.3;
 const BOUNCE_EASING = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 
 const popIn = keyframes`
@@ -30,11 +30,11 @@ export const pixelCellSx = (filled: boolean): SxProps<Theme> => ({
   position: 'relative',
   borderRight: 1,
   borderBottom: 1,
-  borderColor: (theme) => alpha(theme.palette.common.white, GRID_LINE_OPACITY),
+  borderColor: (theme) => alpha(theme.palette.pastel.lavender.dark, GRID_LINE_OPACITY),
   transition: 'background-color 0.2s ease',
   '&:hover': filled
     ? { zIndex: 2 }
-    : { bgcolor: (theme) => alpha(theme.palette.common.white, EMPTY_HOVER_OPACITY) },
+    : { bgcolor: (theme) => alpha(theme.palette.pastel.lavender.dark, EMPTY_HOVER_OPACITY) },
 });
 
 export const pixelTileSx = (fading: boolean): SxProps<Theme> => ({
@@ -52,7 +52,8 @@ export const pixelTileSx = (fading: boolean): SxProps<Theme> => ({
   '*:hover > &': {
     opacity: 1,
     transform: `scale(${TILE_HOVER_SCALE}) rotate(-3deg)`,
-    boxShadow: (theme) => `0 12px 32px ${alpha(theme.palette.common.black, TILE_GLOW_OPACITY)}`,
+    boxShadow: (theme) =>
+      `0 12px 32px ${alpha(theme.palette.pastel.lavender.dark, TILE_GLOW_OPACITY)}`,
   },
   '@media (prefers-reduced-motion: reduce)': {
     animation: 'none',
