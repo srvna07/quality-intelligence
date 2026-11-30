@@ -1,0 +1,23 @@
+{
+  "name": "quality-intelligence",
+  "version": "0.1.0",
+  "description": "AI QA agent that turns user stories into test scenarios, test cases and Playwright scripts",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "build:shared": "pnpm --filter @quality-intelligence/shared build",
+    "dev": "pnpm build:shared && pnpm db:up && pnpm --parallel --filter @quality-intelligence/api --filter @quality-intelligence/web dev",
+    "dev:api": "pnpm --filter @quality-intelligence/api dev",
+    "dev:web": "pnpm --filter @quality-intelligence/web dev",
+    "typecheck": "pnpm build:shared && pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "format": "pnpm -r format",
+    "format:check": "pnpm -r format:check",
+    "db:up": "docker compose --env-file apps/api/.env up -d",
+    "db:down": "docker compose --env-file apps/api/.env down"
+  }
+}
