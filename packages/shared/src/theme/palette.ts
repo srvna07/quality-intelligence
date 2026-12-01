@@ -8,12 +8,12 @@ export interface PastelTone {
 }
 
 const pastel: Record<PastelKey, PastelTone> = {
-  lavender: { light: '#F3F1FF', main: '#E3DEFF', dark: '#6A5AE0' },
-  sky: { light: '#EEF5FF', main: '#D7E7FF', dark: '#2F6FD6' },
-  mint: { light: '#EBF9F5', main: '#CDF0E6', dark: '#128A7E' },
-  peach: { light: '#FFF3EC', main: '#FFE0CF', dark: '#D0623A' },
-  rose: { light: '#FFF0F5', main: '#FBD9E6', dark: '#C9457A' },
-  lemon: { light: '#FFF9E6', main: '#FFEDB3', dark: '#A87A00' },
+  lavender: { light: '#F3F1FF', main: '#E3DEFF', dark: '#5C4EC3' },
+  sky: { light: '#EEF5FF', main: '#D7E7FF', dark: '#285FB8' },
+  mint: { light: '#EBF9F5', main: '#CDF0E6', dark: '#0F7167' },
+  peach: { light: '#FFF3EC', main: '#FFE0CF', dark: '#9E4A2C' },
+  rose: { light: '#FFF0F5', main: '#FBD9E6', dark: '#A33863' },
+  lemon: { light: '#FFF9E6', main: '#FFEDB3', dark: '#856000' },
 };
 
 export const palette = {
@@ -74,4 +74,56 @@ export const palette = {
     800: '#424242',
     900: '#212121',
   },
+};
+
+const darkPastel: Record<PastelKey, PastelTone> = {
+  lavender: { light: '#221F3D', main: '#332D5C', dark: '#B9AEFF' },
+  sky: { light: '#172537', main: '#203A57', dark: '#8EBBFF' },
+  mint: { light: '#132B28', main: '#1C413B', dark: '#7ADCCB' },
+  peach: { light: '#2E2019', main: '#4A3024', dark: '#FFB693' },
+  rose: { light: '#2E1A24', main: '#4A2738', dark: '#F79BC0' },
+  lemon: { light: '#2B2614', main: '#463C1A', dark: '#F2CF62' },
+};
+
+export const darkPalette = {
+  ...palette,
+  pastel: darkPastel,
+  primary: {
+    main: '#9DAEFF',
+    light: '#C2CDFF',
+    dark: '#6F82E0',
+    contrastText: '#0b173d',
+  },
+  secondary: {
+    main: '#5FD6D2',
+    light: '#8FE5E2',
+    dark: '#1caeab',
+    contrastText: '#0b173d',
+  },
+  success: {
+    main: '#4ADE9B',
+    light: '#86EFC0',
+    dark: '#10B981',
+    contrastText: '#0b173d',
+  },
+  error: {
+    main: '#FF8A8A',
+    light: '#FFB3B3',
+    dark: '#EF5350',
+    contrastText: '#0b173d',
+  },
+  brand: {
+    ink: '#060C22',
+    indigo: '#9DAEFF',
+    teal: '#5FD6D2',
+  },
+  background: {
+    default: '#0E1328',
+    paper: '#161C36',
+  },
+  text: {
+    primary: '#E8EAF6',
+    secondary: '#A7ADC4',
+  },
+  divider: '#2A3152',
 };

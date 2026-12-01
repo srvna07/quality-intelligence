@@ -1,0 +1,165 @@
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+import pytest
+from playwright.sync_api import Browser, BrowserContext, Frame, Page, Playwright, sync_playwright
+
+from . import events
+from .settings import (
+    FAILURE_SCREENSHOT_FILE,
+    FINAL_SCREENSHOT_FILE,
+    MESSAGE_MAX_CHARS,
+    SCREENCAST_EVERY_NTH_FRAME,
+    SCREENCAST_FORMAT,
+    SCREENCAST_QUALITY,
+    TRACE_FILE,
+    TRACEBACK_MAX_CHARS,
+    VIDEO_DIR,
+    VIDEO_FILE,
+    VIEWPORT,
+    RunSettings,
+    load_settings,
+)
+
+
+@dataclass(frozen=True)
+class Credentials:
+    username: str
+    password: str
+
+
+_pages: dict[str, Page] = {}
+
+
+@pytest.fixture(scope="session")
+def run_settings() -> RunSettings:
+    settings = load_settings()
+    settings.output_dir.mkdir(parents=True, exist_ok=True)
+    return settings
+
+
+@pytest.fixture(scope="session")
+def playwright_instance() -> Iterator[Playwright]:
+    with sync_playwright() as playwright:
+        yield playwright
+
+
+@pytest.fixture(scope="session")
+def browser(playwright_instance: Playwright) -> Iterator[Browser]:
+    instance = playwright_instance.chromium.launch(headless=True)
+    yield instance
+    instance.close()
+
+
+@pytest.fixture(scope="session")
+def base_url(run_settings: RunSettings) -> str:
+    return run_settings.base_url
+
+
+@pytest.fixture(scope="session")
+def credentials(run_settings: RunSettings) -> Credentials:
+    return Credentials(username=run_settings.username, password=run_settings.password)
+
+
+@pytest.fixture
+def context(browser: Browser, run_settings: RunSettings) -> Iterator[BrowserContext]:
+    video_dir = run_settings.output_dir / VIDEO_DIR
+    instance = browser.new_context(
+        base_url=run_settings.base_url,
+        viewport=VIEWPORT,
+        record_video_dir=str(video_dir),
+        record_video_size=VIEWPORT,
+    )
+    instance.tracing.start(screenshots=True, snapshots=True, sources=True)
+    yield instance
+    instance.tracing.stop(path=str(run_settings.output_dir / TRACE_FILE))
+    events.emit("artifact", artifact={"kind": "trace", "name": TRACE_FILE})
+    pages = list(instance.pages)
+    instance.close()
+    for opened in pages:
+        if opened.video:
+            opened.video.save_as(str(run_settings.output_dir / VIDEO_FILE))
+            events.emit("artifact", artifact={"kind": "video", "name": VIDEO_FILE})
+            break
+
+
+@pytest.fixture
+def page(context: BrowserContext, request: pytest.FixtureRequest, run_settings: RunSettings) -> Iterator[Page]:
+    instance = context.new_page()
+    _pages[request.node.nodeid] = instance
+    session = context.new_cdp_session(instance)
+
+    def on_frame(frame: dict) -> None:
+        events.emit("frame", data=frame["data"])
+        try:
+            session.send("Page.screencastFrameAck", {"sessionId": frame["sessionId"]})
+        except Exception:
+            return
+
+    session.on("Page.screencastFrame", on_frame)
+    session.send(
+        "Page.startScreencast",
+        {
+            "format": SCREENCAST_FORMAT,
+            "quality": SCREENCAST_QUALITY,
+            "maxWidth": VIEWPORT["width"],
+            "maxHeight": VIEWPORT["height"],
+            "everyNthFrame": SCREENCAST_EVERY_NTH_FRAME,
+        },
+    )
+    def on_navigated(frame: Frame) -> None:
+        if frame == instance.main_frame:
+            events.log(f"Navigated to {frame.url}")
+
+    instance.on("console", lambda message: events.log(f"[browser {message.type}] {message.text}"))
+    instance.on("framenavigated", on_navigated)
+    yield instance
+    try:
+        session.send("Page.stopScreencast")
+    except Exception:
+        pass
+    if not instance.is_closed():
+        instance.screenshot(path=str(run_settings.output_dir / FINAL_SCREENSHOT_FILE))
+        events.emit("artifact", artifact={"kind": "screenshot", "name": FINAL_SCREENSHOT_FILE})
+    _pages.pop(request.node.nodeid, None)
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo) -> Iterator[None]:
+    outcome = yield
+    report = outcome.get_result()
+    if report.when != "call" or not report.failed:
+        return
+    opened = _pages.get(item.nodeid)
+    if opened is None or opened.is_closed():
+        return
+    settings = load_settings()
+    opened.screenshot(path=str(settings.output_dir / FAILURE_SCREENSHOT_FILE))
+    events.emit("artifact", artifact={"kind": "screenshot", "name": FAILURE_SCREENSHOT_FILE})
+
+
+def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    if report.when == "call" or (report.when == "setup" and report.failed):
+        events.emit(
+            "step",
+            step={
+                "title": report.nodeid.split("::")[-1],
+                "status": "passed" if report.passed else "failed",
+                "durationMs": round(report.duration * 1000),
+            },
+        )
+    if report.failed:
+        crash = getattr(report.longrepr, "reprcrash", None)
+        message = crash.message if crash is not None else str(report.longrepr)
+        events.emit(
+            "failure",
+            failure={
+                "test": report.nodeid,
+                "message": message[:MESSAGE_MAX_CHARS],
+                "traceback": report.longreprtext[-TRACEBACK_MAX_CHARS:],
+            },
+        )
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    events.emit("result", passed=exitstatus == 0)

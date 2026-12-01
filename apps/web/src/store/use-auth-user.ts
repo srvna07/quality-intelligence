@@ -1,4 +1,5 @@
 import { useSelector } from 'react-redux';
+import { hasPermission, type Permission } from '@quality-intelligence/shared/tokens';
 import type { RootState } from './index';
 
 export function useAuthUser() {
@@ -9,5 +10,7 @@ export function useAuthUser() {
   const isLoggedIn = token !== null;
   const displayName = user?.firstName.trim() || user?.email || '';
 
-  return { isLoggedIn, isRestoring, displayName, user, token };
+  const can = (permission: Permission) => Boolean(user && hasPermission(user.role, permission));
+
+  return { isLoggedIn, isRestoring, displayName, user, token, can };
 }

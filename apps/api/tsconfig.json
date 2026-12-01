@@ -12,8 +12,9 @@
     "skipLibCheck": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
-    "outDir": "dist"
+    "outDir": "dist",
+    "types": ["node", "vitest/globals"]
   },
-  "include": ["src", "prisma"],
+  "include": ["src", "prisma", "test"],
   "exclude": ["node_modules", "dist"]
 }

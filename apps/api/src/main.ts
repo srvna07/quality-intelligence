@@ -1,12 +1,13 @@
 import { NestFactory } from '@nestjs/core';
-import { Logger, VersioningType } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import helmet from 'helmet';
-import { API_DEFAULT_VERSION, API_GLOBAL_PREFIX } from '@quality-intelligence/shared/tokens';
+import { JsonLogger } from './common/logging/json-logger';
 import { AppModule } from './app.module';
+import { configureApp } from './app.setup';
 import { getConfig } from './common/config/env.config';
 import {
+  JSON_LOG_FORMAT,
   LISTEN_HOST,
   SWAGGER_DESCRIPTION,
   SWAGGER_PATH,
@@ -17,13 +18,9 @@ import {
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const config = getConfig();
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
-
-  app.enableShutdownHooks();
-  app.use(helmet());
-  app.setGlobalPrefix(API_GLOBAL_PREFIX);
-  app.enableVersioning({ type: VersioningType.URI, defaultVersion: API_DEFAULT_VERSION });
-  app.enableCors({ origin: config.CORS_ORIGIN, credentials: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
+  if (config.LOG_FORMAT === JSON_LOG_FORMAT) app.useLogger(new JsonLogger());
+  configureApp(app);
 
   if (config.SWAGGER_ENABLED) {
     const swaggerConfig = new DocumentBuilder()

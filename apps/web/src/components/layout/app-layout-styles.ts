@@ -9,6 +9,8 @@ const NAV_ITEM_MIN_HEIGHT = 48;
 const NAV_ICON_TILE_SIZE = 34;
 const TOP_BAR_LOGO_HEIGHT = 40;
 const CONTENT_MAX_WIDTH = 1200;
+const CONTEXT_SWITCHER_MAX_WIDTH_SM = 160;
+const CONTEXT_SWITCHER_MAX_WIDTH_MD = 360;
 const GLASS_OPACITY = 0.78;
 const GLASS_BLUR_PX = 16;
 const BOUNCE_EASING = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
@@ -39,6 +41,25 @@ export const topBarBrandSx: SxProps<Theme> = {
   display: 'flex',
   alignItems: 'center',
   gap: 1.5,
+};
+
+export const topBarActionsSx: SxProps<Theme> = {
+  minWidth: 0,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 1.5,
+};
+
+export const contextSwitcherSx: SxProps<Theme> = {
+  bgcolor: 'pastel.lavender.light',
+  color: 'pastel.lavender.dark',
+  fontWeight: fontWeights.semiBold,
+  maxWidth: { xs: CONTEXT_SWITCHER_MAX_WIDTH_SM, md: CONTEXT_SWITCHER_MAX_WIDTH_MD },
+  minWidth: 0,
+  display: { xs: 'none', sm: 'inline-flex' },
+  '&:hover': {
+    bgcolor: 'pastel.lavender.main',
+  },
 };
 
 export const topBarLogoSx: SxProps<Theme> = {
@@ -155,4 +176,25 @@ export const contentInnerSx: SxProps<Theme> = {
   mx: 'auto',
   px: { xs: 2.5, md: 5 },
   py: 5,
+};
+
+export const contextSwitcherLabelSx: SxProps<Theme> = {
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+export const switcherGroupSx: SxProps<Theme> = {
+  display: { xs: 'none', sm: 'flex' },
+  minWidth: 0,
+  alignItems: 'center',
+  gap: 1,
+};
+
+export const environmentBadgeSx: SxProps<Theme> = {
+  fontWeight: fontWeights.bold,
+};
+
+export const breadcrumbsSx: SxProps<Theme> = {
+  mb: 2,
 };

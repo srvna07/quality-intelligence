@@ -17,7 +17,21 @@
     "lint": "pnpm -r lint",
     "format": "pnpm -r format",
     "format:check": "pnpm -r format:check",
-    "db:up": "docker compose --env-file apps/api/.env up -d",
-    "db:down": "docker compose --env-file apps/api/.env down"
+    "db:up": "docker compose --env-file apps/api/.env --env-file apps/web/.env up -d",
+    "db:down": "docker compose --env-file apps/api/.env --env-file apps/web/.env down",
+    "app:up": "docker compose --env-file apps/api/.env --env-file apps/web/.env --profile app up -d --build",
+    "app:down": "docker compose --env-file apps/api/.env --env-file apps/web/.env --profile app down",
+    "test": "pnpm build:shared && pnpm -r test",
+    "test:e2e": "pnpm build:shared && pnpm --filter @quality-intelligence/e2e test:e2e"
+  },
+  "pnpm": {
+    "overrides": {
+      "body-parser@1": "^1.20.6",
+      "js-yaml@4": "^4.1.1",
+      "lodash@4": "^4.18.0",
+      "multer@2": "^2.3.0",
+      "qs@6": "^6.15.2",
+      "ws@8": "^8.20.1"
+    }
   }
 }

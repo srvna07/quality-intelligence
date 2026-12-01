@@ -1,6 +1,6 @@
 import { createTheme } from '@mui/material/styles';
-import type { Shadows } from '@mui/material/styles';
-import { palette } from './palette';
+import type { PaletteMode, Shadows } from '@mui/material/styles';
+import { darkPalette, palette } from './palette';
 import type { PastelKey, PastelTone } from './palette';
 import {
   fontFamilies,
@@ -67,106 +67,118 @@ const shadows: Shadows = [
   TIER_6,
 ];
 
-export const theme = createTheme({
-  spacing: 6.4,
-  palette: {
-    primary: palette.primary,
-    secondary: palette.secondary,
-    success: palette.success,
-    warning: palette.warning,
-    error: palette.error,
-    brand: palette.brand,
-    pastel: palette.pastel,
-    background: palette.background,
-    text: palette.text,
-    divider: palette.divider,
-    grey: palette.grey,
-  },
-  shape: {
-    borderRadius: radii.md,
-  },
-  shadows,
-  typography: typographyOptions,
-  components: {
-    MuiCssBaseline: {
-      styleOverrides: {
-        html: {
-          overflowX: 'clip',
-        },
-        body: {
-          overflowX: 'clip',
-        },
-      },
-    },
-    MuiButton: {
-      defaultProps: {
-        disableElevation: true,
-      },
-      styleOverrides: {
-        root: {
-          borderRadius: 999,
-          paddingLeft: 24,
-          paddingRight: 24,
-          paddingTop: 10,
-          paddingBottom: 10,
-          transition: 'transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease',
-          '&:active': {
-            transform: 'scale(0.97)',
-          },
-        },
-        contained: {
-          boxShadow: TIER_1,
-          '&:hover': {
-            boxShadow: TIER_3,
-            transform: 'translateY(-1px)',
-          },
-        },
-      },
-    },
-    MuiAppBar: {
-      defaultProps: {
-        elevation: 0,
-      },
-      styleOverrides: {
-        root: {
-          backgroundImage: 'none',
-        },
-      },
-    },
-    MuiPaper: {
-      defaultProps: {
-        elevation: 1,
-      },
-      styleOverrides: {
-        root: {
-          backgroundImage: 'none',
-        },
-      },
-    },
-    MuiOutlinedInput: {
-      styleOverrides: {
-        root: {
-          borderRadius: 10,
-          '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-            borderWidth: 2,
-          },
-        },
-      },
-    },
-  },
-});
+const PALETTES = { light: palette, dark: darkPalette } as const;
 
-theme.typography.h1 = {
-  ...theme.typography.h1,
-  [theme.breakpoints.down('md')]: {
-    fontSize: fontSizes['5xl'],
-  },
-};
-theme.typography.h2 = {
-  ...theme.typography.h2,
-  [theme.breakpoints.down('md')]: {
-    fontSize: fontSizes['3xl'],
-  },
-};
+export const COLOR_MODES = ['light', 'dark'] as const;
+
+export function createAppTheme(mode: PaletteMode) {
+  const tones = PALETTES[mode];
+  const theme = createTheme({
+    spacing: 6.4,
+    palette: {
+      mode,
+      primary: tones.primary,
+      secondary: tones.secondary,
+      success: tones.success,
+      warning: tones.warning,
+      error: tones.error,
+      brand: tones.brand,
+      pastel: tones.pastel,
+      background: tones.background,
+      text: tones.text,
+      divider: tones.divider,
+      grey: tones.grey,
+    },
+    shape: {
+      borderRadius: radii.md,
+    },
+    shadows,
+    typography: typographyOptions,
+    components: {
+      MuiCssBaseline: {
+        styleOverrides: {
+          html: {
+            overflowX: 'clip',
+          },
+          body: {
+            overflowX: 'clip',
+          },
+        },
+      },
+      MuiButton: {
+        defaultProps: {
+          disableElevation: true,
+        },
+        styleOverrides: {
+          root: {
+            borderRadius: 999,
+            paddingLeft: 24,
+            paddingRight: 24,
+            paddingTop: 10,
+            paddingBottom: 10,
+            transition: 'transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease',
+            '&:active': {
+              transform: 'scale(0.97)',
+            },
+          },
+          contained: {
+            boxShadow: TIER_1,
+            '&:hover': {
+              boxShadow: TIER_3,
+              transform: 'translateY(-1px)',
+            },
+          },
+        },
+      },
+      MuiAppBar: {
+        defaultProps: {
+          elevation: 0,
+        },
+        styleOverrides: {
+          root: {
+            backgroundImage: 'none',
+          },
+        },
+      },
+      MuiPaper: {
+        defaultProps: {
+          elevation: 1,
+        },
+        styleOverrides: {
+          root: {
+            backgroundImage: 'none',
+          },
+        },
+      },
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: {
+            borderRadius: 10,
+            '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+              borderWidth: 2,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  theme.typography.h1 = {
+    ...theme.typography.h1,
+    [theme.breakpoints.down('md')]: {
+      fontSize: fontSizes['5xl'],
+    },
+  };
+  theme.typography.h2 = {
+    ...theme.typography.h2,
+    [theme.breakpoints.down('md')]: {
+      fontSize: fontSizes['3xl'],
+    },
+  };
+
+  return theme;
+}
+
+export const theme = createAppTheme('light');
 
 export { fontFamilies, fontSizes, fontWeights, iconSizes, lineHeights, radii, typographyOptions };

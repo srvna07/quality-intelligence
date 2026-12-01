@@ -6,3 +6,10 @@ dist/
 .DS_Store
 coverage/
 *.tsbuildinfo
+.playwright-browsers/
+storage/
+.venv/
+__pycache__/
+*.pyc
+test-results/
+playwright-report/

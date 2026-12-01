@@ -15,7 +15,7 @@ import Typography from '@mui/material/Typography';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { iconSizes } from '@quality-intelligence/shared';
-import { BRAND_NAME, DASHBOARD_ROUTE } from '@quality-intelligence/shared/tokens';
+import { BRAND_NAME, SELECT_PROJECT_ROUTE } from '@quality-intelligence/shared/tokens';
 import { loginSchema } from '@quality-intelligence/shared/types';
 import type { LoginInput } from '@quality-intelligence/shared/types';
 import { PageLoader } from '../components/page-loader';
@@ -23,8 +23,8 @@ import { PixelGrid } from '../components/pixel-grid/pixel-grid';
 import type { RedirectState } from '../components/protected-route';
 import { assets } from '../config/assets';
 import { messages } from '../config/messages';
-import { ApiError } from '../lib/api-client';
 import { login } from '../lib/auth-api';
+import { applyApiFieldErrors, getApiErrorMessage } from '../lib/form-errors';
 import { useAppDispatch, useAuthUser } from '../store';
 import { setAuth } from '../store/slices/auth-slice';
 import {
@@ -40,12 +40,6 @@ import {
 } from './login-page-styles';
 
 const loginDefaults: LoginInput = { email: '', password: '' };
-
-function getApiErrorMessage(error: Error | null): string | null {
-  if (!error) return null;
-  if (!(error instanceof ApiError)) return messages.errors.unexpected;
-  return error.fieldErrors.length > 0 ? null : error.message;
-}
 
 export default function LoginPage() {
   const dispatch = useAppDispatch();
@@ -69,15 +63,12 @@ export default function LoginPage() {
       dispatch(setAuth(session));
     },
     onError(mutationError) {
-      if (!(mutationError instanceof ApiError)) return;
-      mutationError.fieldErrors.forEach(({ field, message }) => {
-        const fieldName = loginSchema.keyof().safeParse(field);
-        if (fieldName.success) setError(fieldName.data, { message });
-      });
+      applyApiFieldErrors(mutationError, loginSchema, setError);
     },
   });
 
-  const redirectTo = (location.state as RedirectState | null)?.from?.pathname ?? DASHBOARD_ROUTE;
+  const redirectTo =
+    (location.state as RedirectState | null)?.from?.pathname ?? SELECT_PROJECT_ROUTE;
 
   if (isRestoring) return <PageLoader />;
   if (isLoggedIn) return <Navigate to={redirectTo} replace />;

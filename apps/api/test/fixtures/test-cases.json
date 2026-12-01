@@ -1,0 +1,35 @@
+{
+  "testCases": [
+    {
+      "title": "Sign-in fails with a wrong password",
+      "objective": "Prove that a registered user cannot sign in with an incorrect password and sees a clear error.",
+      "preconditions": ["The user is signed out", "The sign-in page is open"],
+      "steps": [
+        {
+          "action": "Enter the test username in the Email field",
+          "expectedResult": "The Email field shows the entered address"
+        },
+        {
+          "action": "Enter an incorrect password in the Password field",
+          "expectedResult": "The Password field shows masked characters"
+        },
+        {
+          "action": "Click the Sign in button",
+          "expectedResult": "An error message says the email or password is incorrect and the sign-in page stays open"
+        }
+      ],
+      "testData": [
+        {
+          "field": "Email",
+          "value": "{{TEST_USERNAME}}"
+        },
+        {
+          "field": "Password",
+          "value": "WrongPassword123!"
+        }
+      ],
+      "priority": "high",
+      "tags": ["negative", "regression", "auth"]
+    }
+  ]
+}

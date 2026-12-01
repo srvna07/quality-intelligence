@@ -1,0 +1,24 @@
+{
+  "name": "@quality-intelligence/e2e",
+  "version": "0.1.0",
+  "description": "Quality Intelligence browser journeys — Playwright + axe-core",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@quality-intelligence/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "^24",
+    "playwright-core": "1.65.1",
+    "prettier": "^3.9.6",
+    "typescript": "^5.9.3"
+  }
+}

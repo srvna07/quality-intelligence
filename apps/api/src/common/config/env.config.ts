@@ -1,6 +1,7 @@
 import { existsSync } from 'fs';
+import { resolve } from 'path';
 import { z } from 'zod';
-import { JWT_SECRET_MIN_LENGTH } from '../constants';
+import { ENCRYPTION_KEY_BYTES, JWT_SECRET_MIN_LENGTH } from '../constants';
 
 const ENV_FILE = '.env';
 
@@ -9,6 +10,26 @@ const booleanString = z.enum(['true', 'false']).transform((value) => value === '
 const durationString = z
   .string()
   .regex(/^\d+(ms|s|m|h|d)$/, 'must be a duration such as 15m, 1h or 7d');
+
+const encryptionKey = z
+  .string()
+  .trim()
+  .transform((value) => Buffer.from(value, 'base64'))
+  .refine((key) => key.length === ENCRYPTION_KEY_BYTES, {
+    message: `must be ${ENCRYPTION_KEY_BYTES} bytes encoded as base64`,
+  });
+
+const optionalSecret = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => value || undefined);
+
+const absolutePath = z
+  .string()
+  .trim()
+  .min(1)
+  .transform((value) => resolve(value));
 
 const envSchema = z
   .object({
@@ -22,6 +43,17 @@ const envSchema = z
     REFRESH_COOKIE_SECURE: booleanString,
     REFRESH_COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']),
     SWAGGER_ENABLED: booleanString.default('false'),
+    LOG_FORMAT: z.enum(['json', 'pretty']).default('pretty'),
+    RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive(),
+    ENCRYPTION_KEY: encryptionKey,
+    GEMINI_API_KEY: optionalSecret,
+    GEMINI_MODEL: z.string().trim().min(1),
+    PLAYWRIGHT_BROWSERS_PATH: absolutePath,
+    RUN_ARTIFACTS_DIR: absolutePath,
+    RUNNER_PYTHON: absolutePath,
+    RUNNER_DIR: absolutePath,
+    RUNNER_MAX_CONCURRENCY: z.coerce.number().int().positive(),
+    RUN_TIMEOUT_SECONDS: z.coerce.number().int().positive(),
   })
   .refine((env) => env.REFRESH_COOKIE_SAME_SITE !== 'none' || env.REFRESH_COOKIE_SECURE, {
     message: 'must be true when REFRESH_COOKIE_SAME_SITE is none',

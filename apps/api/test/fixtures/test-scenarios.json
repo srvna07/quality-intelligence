@@ -1,0 +1,36 @@
+{
+  "scenarios": [
+    {
+      "title": "Password reset succeeds with a valid link",
+      "description": "A registered user requests a reset link, opens it within the hour and sets a valid new password, then signs in with it.",
+      "type": "positive",
+      "priority": "critical",
+      "preconditions": ["A registered user account exists", "The user can receive email"],
+      "coveredCriteria": ["The reset link is valid for 1 hour"]
+    },
+    {
+      "title": "Reset link is rejected after one hour",
+      "description": "A user opens a reset link more than one hour after it was sent and is told the link has expired.",
+      "type": "negative",
+      "priority": "high",
+      "preconditions": ["A reset link was sent more than one hour ago"],
+      "coveredCriteria": ["The reset link is valid for 1 hour"]
+    },
+    {
+      "title": "New password shorter than 8 characters is refused",
+      "description": "A user enters a 7 character password on the reset form and sees a length error; the password does not change.",
+      "type": "edge",
+      "priority": "medium",
+      "preconditions": ["The user has a valid reset link"],
+      "coveredCriteria": ["The new password must be at least 8 characters"]
+    },
+    {
+      "title": "Reset request reveals nothing about unknown emails",
+      "description": "Requesting a reset for an unregistered email shows exactly the same confirmation as for a registered one.",
+      "type": "security",
+      "priority": "high",
+      "preconditions": [],
+      "coveredCriteria": ["The response is the same whether or not the email exists"]
+    }
+  ]
+}

@@ -1,29 +1,41 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { Provider } from 'react-redux';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter } from 'react-router-dom';
-import { CssBaseline, ThemeProvider } from '@mui/material';
-import { theme } from '@quality-intelligence/shared';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider, createBrowserRouter } from 'react-router-dom';
 
 import '@fontsource-variable/manrope';
 
 import { store } from './store';
 import App from './App';
+import { ToastProvider } from './components/toast-provider';
+import { queryClient } from './lib/query-client';
+import { ColorModeProvider } from './theme/color-mode';
+import { DATA_ROUTER_FUTURE, PROVIDER_FUTURE } from './config/router';
+import { CATCH_ALL_PATH } from './config/routes';
 
-const queryClient = new QueryClient();
+const router = createBrowserRouter(
+  [
+    {
+      path: CATCH_ALL_PATH,
+      element: (
+        <ToastProvider>
+          <App />
+        </ToastProvider>
+      ),
+    },
+  ],
+  { future: DATA_ROUTER_FUTURE },
+);
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+    <ColorModeProvider>
       <Provider store={store}>
         <QueryClientProvider client={queryClient}>
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
+          <RouterProvider router={router} future={PROVIDER_FUTURE} />
         </QueryClientProvider>
       </Provider>
-    </ThemeProvider>
+    </ColorModeProvider>
   </React.StrictMode>,
 );

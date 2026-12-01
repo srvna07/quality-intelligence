@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { USER_ROLES, type UserRole } from '@quality-intelligence/shared/tokens';
 import type { UserProfile } from '@quality-intelligence/shared/types';
 
 export class UserProfileDto implements UserProfile {
@@ -13,4 +14,7 @@ export class UserProfileDto implements UserProfile {
 
   @ApiProperty({ example: 'Smith' })
   lastName!: string;
+
+  @ApiProperty({ enum: USER_ROLES })
+  role!: UserRole;
 }

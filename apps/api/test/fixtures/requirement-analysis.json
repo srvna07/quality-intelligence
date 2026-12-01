@@ -1,0 +1,24 @@
+{
+  "summary": "A registered user who forgot their password requests a reset link by email and uses it within one hour to set a new password of at least 8 characters.",
+  "actors": ["Registered user", "Email service"],
+  "functionalPoints": [
+    "The system sends a password reset link to the email address the user enters.",
+    "The system lets the user set a new password from a valid reset link.",
+    "The system rejects reset links older than 1 hour."
+  ],
+  "businessRules": [
+    "Reset links expire 1 hour after they are sent.",
+    "New passwords must be at least 8 characters long.",
+    "The request answers the same way whether or not the email is registered."
+  ],
+  "dataInputs": ["Email address", "New password (minimum 8 characters)"],
+  "risks": [
+    "Account enumeration if responses differ for unknown emails.",
+    "Account takeover if an expired or already used link still works."
+  ],
+  "ambiguities": [
+    "Can a reset link be used more than once?",
+    "Are existing sessions signed out after the password changes?"
+  ],
+  "outOfScope": ["Changing the password while signed in", "Multi-factor authentication"]
+}

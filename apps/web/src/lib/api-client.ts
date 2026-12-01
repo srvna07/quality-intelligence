@@ -31,6 +31,22 @@ export function withAuth(options: RequestInit, authToken: string | null): Reques
   return { ...options, headers };
 }
 
+export function withHeaders(
+  options: RequestInit,
+  values: Record<string, string | null | undefined>,
+): RequestInit {
+  const headers = new Headers(options.headers);
+  Object.entries(values).forEach(([name, value]) => {
+    if (value) headers.set(name, value);
+  });
+  return { ...options, headers };
+}
+
+export const jsonRequest = (method: 'POST' | 'PUT' | 'PATCH', body: unknown): RequestInit => ({
+  method,
+  body: JSON.stringify(body),
+});
+
 async function toApiError(res: Response): Promise<ApiError> {
   const body: unknown = await res.json().catch(() => null);
   const parsed = apiErrorResponseSchema.safeParse(body);
@@ -58,4 +74,17 @@ export async function fetchJson<T = unknown>(
   if (!res.ok) throw await toApiError(res);
   if (res.status === HTTP_STATUS.NO_CONTENT) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+export const deleteRequest: RequestInit = { method: 'DELETE' };
+
+export async function fetchBlob(endpoint: string, options: RequestInit = {}): Promise<Blob> {
+  let res: Response;
+  try {
+    res = await fetch(`${env.apiUrl}${endpoint}`, options);
+  } catch {
+    throw new ApiError(messages.errors.network, HTTP_STATUS.NETWORK_ERROR);
+  }
+  if (!res.ok) throw await toApiError(res);
+  return res.blob();
 }

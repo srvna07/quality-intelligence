@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv
+**/__pycache__
+**/*.pyc
+**/coverage
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+.playwright-browsers
+storage
+.git
+REPORT.md

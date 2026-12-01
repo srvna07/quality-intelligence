@@ -3,6 +3,8 @@ export * from './tokens';
 
 export {
   theme,
+  createAppTheme,
+  COLOR_MODES,
   fontFamilies,
   fontSizes,
   fontWeights,

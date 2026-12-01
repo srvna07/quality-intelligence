@@ -32,7 +32,7 @@ export function EmptyStateCard({
 }: EmptyStateCardProps) {
   return (
     <>
-      <Typography variant="h2" component="h1" sx={emptyStateTitleSx}>
+      <Typography variant="h5" component="h2" sx={emptyStateTitleSx}>
         {title}
       </Typography>
       {description && (
