@@ -1,4 +1,3 @@
-import { resolve } from 'path';
 import type { Page } from '@playwright/test';
 import {
   REQUIREMENTS_ROUTE,
@@ -9,7 +8,6 @@ import {
 } from '@quality-intelligence/shared/tokens';
 import { expect, openProject, signIn, test, uniqueName } from '../support/fixtures';
 
-const SCREENSHOT_DIR = resolve(import.meta.dirname, '..', '..', '..', 'docs', 'screenshots');
 const WIDTHS = [1440, 1024, 768];
 const HEIGHT = 900;
 const PAGES = [
@@ -44,7 +42,7 @@ test.describe('responsive layout', () => {
         expect(await horizontalOverflow(page), `${target.name} at ${width}px`).toBeLessThanOrEqual(
           0,
         );
-        await page.screenshot({ path: resolve(SCREENSHOT_DIR, `${target.name}-${width}.png`) });
+        await page.screenshot({ path: test.info().outputPath(`${target.name}-${width}.png`) });
       }
     });
   }

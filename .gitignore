@@ -1,16 +1,56 @@
+# Env and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies and builds
 node_modules/
 dist/
-.env
-.env.local
-*.log
-.DS_Store
+build/
+.turbo/
 coverage/
 *.tsbuildinfo
-.playwright-browsers/
-storage/
-.venv/
+
+# Python
 __pycache__/
 *.pyc
+.venv/
+.pytest_cache/
+
+# Playwright output
 test-results/
 playwright-report/
+blob-report/
+*.trace.zip
+trace.zip
+traces/
+videos/
+*.webm
+screenshots/
+!docs/screenshots/
 .playwright-mcp/
+.playwright-browsers/
+
+# Runtime storage written by the API and runner
+storage/
+
+# Logs, OS and editor files
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# Overnight working files
+OVERNIGHT.md
+run-overnight.ps1
+REPORT.md
+
+# Claude local settings (keep .claude/skills and CLAUDE.md tracked)
+.claude/settings.local.json

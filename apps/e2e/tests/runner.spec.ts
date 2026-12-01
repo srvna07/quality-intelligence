@@ -44,7 +44,7 @@ test.describe('test runner', () => {
     await expect(page.getByText(RUN_STATUS_LABELS.failed).first()).toBeVisible();
     for (const kind of ['trace', 'video', 'screenshot'] as const) {
       await expect(
-        page.getByRole('button', { name: new RegExp(`^${ARTIFACT_LABELS[kind]} ·`) }),
+        page.getByRole('button', { name: new RegExp(`^${ARTIFACT_LABELS[kind]} ·`) }).first(),
       ).toBeVisible();
     }
     await expect(page.getByLabel(messages.runs.videoLabel)).toHaveAttribute('src', /^blob:/);

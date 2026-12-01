@@ -106,7 +106,7 @@ pnpm test:e2e      # Playwright browser journeys
 
 The API e2e suite empties `TEST_DATABASE_URL` before each file and refuses to run if that database name does not end in `_test`. Gemini and Azure DevOps are replaced with recorded fixtures (`apps/api/test/fixtures`); the Python runner really executes against a small local page.
 
-`pnpm test:e2e` starts the web app on port 6021 and a fixture-backed API on port 6022 (`apps/api/test/e2e-server.ts`, same `_test` database guard), then runs every journey in `apps/e2e/tests` with axe-core WCAG 2.1 AA checks. Responsive screenshots are written to `docs/screenshots/`. Stop any dev server using those ports first.
+`pnpm test:e2e` starts the web app on port 6021 and a fixture-backed API on port 6022 (`apps/api/test/e2e-server.ts`, same `_test` database guard), then runs every journey in `apps/e2e/tests` with axe-core WCAG 2.1 AA checks. Screenshots and traces go to `apps/e2e/test-results/` (ignored); open the HTML report with `pnpm --filter @quality-intelligence/e2e exec playwright show-report`. Stop any dev server using those ports first.
 
 ## Security notes
 

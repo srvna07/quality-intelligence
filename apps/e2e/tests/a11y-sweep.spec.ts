@@ -1,4 +1,3 @@
-import { resolve } from 'path';
 import { NAV_ITEMS } from '@quality-intelligence/shared/tokens';
 import {
   expect,
@@ -9,8 +8,6 @@ import {
   test,
   uniqueName,
 } from '../support/fixtures';
-
-const SCREENSHOT_DIR = resolve(import.meta.dirname, '..', '..', '..', 'docs', 'screenshots');
 
 test.describe('accessibility sweep', () => {
   for (const mode of ['light', 'dark'] as const) {
@@ -27,7 +24,7 @@ test.describe('accessibility sweep', () => {
         await expect(page.getByRole('heading', { level: 1, name: item.label })).toBeVisible();
         await page.waitForLoadState('networkidle');
         await test.step(`${item.label} (${mode})`, () => expectNoA11yViolations(page));
-        await page.screenshot({ path: resolve(SCREENSHOT_DIR, `empty-${mode}-${item.key}.png`) });
+        await page.screenshot({ path: test.info().outputPath(`empty-${mode}-${item.key}.png`) });
       }
     });
   }
