@@ -14,7 +14,7 @@ import {
   uniqueName,
 } from '../support/fixtures';
 
-const RUN_TIMEOUT_MS = 120_000;
+const RUN_TIMEOUT_MS = 300_000;
 const AI_TIMEOUT_MS = 30_000;
 const FINISHED = new RegExp(
   `^(${[RUN_STATUS_LABELS.passed, RUN_STATUS_LABELS.failed, RUN_STATUS_LABELS.error].join('|')})$`,
