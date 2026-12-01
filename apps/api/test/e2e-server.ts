@@ -9,6 +9,7 @@ const serverEnv = z
   .object({
     E2E_API_PORT: z.coerce.number().int().positive(),
     E2E_WEB_ORIGIN: z.string().url(),
+    E2E_AI_DELAY_MS: z.coerce.number().int().nonnegative().default(0),
   })
   .parse(process.env);
 
@@ -18,7 +19,8 @@ async function start() {
   const prisma = new PrismaClient();
   await resetTestDatabase(prisma);
   await prisma.$disconnect();
-  const { app } = await createFakeAiApp(true);
+  const { app, gemini } = await createFakeAiApp(true);
+  gemini.delayMs = serverEnv.E2E_AI_DELAY_MS;
   await app.listen(serverEnv.E2E_API_PORT, LISTEN_HOST);
 }
 

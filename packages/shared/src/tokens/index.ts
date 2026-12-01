@@ -33,6 +33,8 @@ export * from './runs';
 export * from './roles';
 export * from './audit';
 export * from './dashboard';
+export * from './loader';
+export * from './ai-jobs';
 
 export {
   API_BASE_PATH,

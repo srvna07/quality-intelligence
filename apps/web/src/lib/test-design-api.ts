@@ -17,6 +17,7 @@ import type {
   TestScenarioInput,
 } from '@quality-intelligence/shared/types';
 import { jsonRequest } from './api-client';
+import { runAiJob } from './ai-jobs-api';
 import { authFetchJson } from './authorized-fetch';
 
 export const analysisQueryKey = (requirementId: string) => ['analysis', requirementId] as const;
@@ -41,8 +42,9 @@ export async function getLatestAnalysis(
 }
 
 export async function runAnalysis(requirementId: string): Promise<RequirementAnalysis> {
-  return requirementAnalysisSchema.parse(
-    await authFetchJson(TEST_DESIGN_API_ROUTES.analysis(requirementId), { method: 'POST' }),
+  return runAiJob(
+    authFetchJson(TEST_DESIGN_API_ROUTES.analysis(requirementId), { method: 'POST' }),
+    requirementAnalysisSchema,
   );
 }
 
@@ -50,11 +52,12 @@ export async function generateScenarios(
   requirementId: string,
   refreshAnalysis: boolean,
 ): Promise<TestScenario[]> {
-  return testScenarioListSchema.parse(
-    await authFetchJson(
+  return runAiJob(
+    authFetchJson(
       TEST_DESIGN_API_ROUTES.generateScenarios(requirementId),
       jsonRequest('POST', { refreshAnalysis }),
     ),
+    testScenarioListSchema,
   );
 }
 
@@ -86,8 +89,9 @@ export async function setScenarioStatus(
 }
 
 export async function generateTestCases(scenarioId: string): Promise<TestCase[]> {
-  return testCaseListSchema.parse(
-    await authFetchJson(TEST_DESIGN_API_ROUTES.generateTestCases(scenarioId), { method: 'POST' }),
+  return runAiJob(
+    authFetchJson(TEST_DESIGN_API_ROUTES.generateTestCases(scenarioId), { method: 'POST' }),
+    testCaseListSchema,
   );
 }
 

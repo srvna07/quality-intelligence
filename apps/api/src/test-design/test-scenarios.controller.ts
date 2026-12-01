@@ -25,24 +25,21 @@ import {
   testScenarioInputSchema,
   type ReviewStatusInput,
   type ScenarioListQuery,
-  type TestCase,
   type TestScenario,
   type TestScenarioInput,
+  type AiJob,
 } from '@quality-intelligence/shared/types';
 import { RequirePermission } from '../auth/permissions.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
+import { AiJobDto } from '../ai-jobs/dto/ai-job.dto';
+import { AiJobsService } from '../ai-jobs/ai-jobs.service';
 import {
   ProjectContext,
   ProjectContextGuard,
   type ProjectContextValue,
 } from '../projects/project-context';
-import {
-  ReviewStatusDto,
-  TestCaseDto,
-  TestScenarioDto,
-  TestScenarioInputDto,
-} from './dto/test-design.dto';
+import { ReviewStatusDto, TestScenarioDto, TestScenarioInputDto } from './dto/test-design.dto';
 import { TestDesignService } from './test-design.service';
 
 @ApiTags(TEST_SCENARIOS_CONTROLLER_PATH)
@@ -51,7 +48,10 @@ import { TestDesignService } from './test-design.service';
 @UseGuards(JwtAuthGuard, ProjectContextGuard)
 @Controller(TEST_SCENARIOS_CONTROLLER_PATH)
 export class TestScenariosController {
-  constructor(private readonly testDesign: TestDesignService) {}
+  constructor(
+    private readonly testDesign: TestDesignService,
+    private readonly jobs: AiJobsService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'List test scenarios for the selected project' })
@@ -92,15 +92,17 @@ export class TestScenariosController {
 
   @Post(`:scenarioId/${TEST_DESIGN_ENDPOINTS.generateTestCases}`)
   @UseGuards(ThrottlerGuard)
-  @HttpCode(HttpStatus.OK)
+  @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({ summary: 'Generate draft test cases for an approved scenario' })
-  @ApiResponse({ status: HttpStatus.OK, type: [TestCaseDto] })
+  @ApiResponse({ status: HttpStatus.ACCEPTED, type: AiJobDto, description: 'Result: test cases' })
   @ApiResponse({ status: HttpStatus.BAD_REQUEST, description: AI_MESSAGES.scenarioNotApproved })
   @ApiResponse({ status: HttpStatus.CONFLICT, description: AI_MESSAGES.busy })
   generateTestCases(
     @ProjectContext() { projectId }: ProjectContextValue,
     @Param('scenarioId', ParseUUIDPipe) scenarioId: string,
-  ): Promise<TestCase[]> {
-    return this.testDesign.generateTestCases(projectId, scenarioId);
+  ): Promise<AiJob> {
+    return this.jobs.start(projectId, 'testCases', () =>
+      this.testDesign.generateTestCases(projectId, scenarioId),
+    );
   }
 }

@@ -1,4 +1,8 @@
-import { RUN_STATUS_LABELS, testScriptDetailRoute } from '@quality-intelligence/shared/tokens';
+import {
+  ARTIFACT_LABELS,
+  RUN_STATUS_LABELS,
+  testScriptDetailRoute,
+} from '@quality-intelligence/shared/tokens';
 import {
   expect,
   expectNoA11yViolations,
@@ -33,11 +37,28 @@ test.describe('test runner', () => {
 
     await expect(page.getByText(messages.toasts.runStarted)).toBeVisible();
     await expect(page.getByLabel(messages.runs.logsLabel)).toBeVisible();
+    await expect(page.getByRole('img', { name: messages.runs.liveFrameAlt })).toBeVisible({
+      timeout: RUN_TIMEOUT_MS,
+    });
     await expect(page.getByText(FINISHED).first()).toBeVisible({ timeout: RUN_TIMEOUT_MS });
     await expect(page.getByText(RUN_STATUS_LABELS.failed).first()).toBeVisible();
+    for (const kind of ['trace', 'video', 'screenshot'] as const) {
+      await expect(
+        page.getByRole('button', { name: new RegExp(`^${ARTIFACT_LABELS[kind]} ·`) }),
+      ).toBeVisible();
+    }
+    await expect(page.getByLabel(messages.runs.videoLabel)).toHaveAttribute('src', /^blob:/);
+    const [trace] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: new RegExp(`^${ARTIFACT_LABELS.trace} ·`) }).click(),
+    ]);
+    expect(trace.suggestedFilename()).toMatch(/\.zip$/);
     await expectNoA11yViolations(page);
 
     await page.getByRole('button', { name: messages.runs.heal }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: messages.loader.healing }),
+    ).toBeVisible();
     await expect(page.getByText(messages.toasts.fixProposed)).toBeVisible({
       timeout: AI_TIMEOUT_MS,
     });

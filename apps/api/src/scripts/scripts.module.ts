@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AiJobsModule } from '../ai-jobs/ai-jobs.module';
 import { AiModule } from '../ai/ai.module';
 import { ProjectsModule } from '../projects/projects.module';
 import { RateLimitModule } from '../rate-limit/rate-limit.module';
@@ -8,7 +9,7 @@ import { ScriptsController } from './scripts.controller';
 import { ScriptsService } from './scripts.service';
 
 @Module({
-  imports: [AiModule, ProjectsModule, RateLimitModule, TestDesignModule],
+  imports: [AiJobsModule, AiModule, ProjectsModule, RateLimitModule, TestDesignModule],
   controllers: [ScriptsController],
   providers: [ScriptsService, ScriptPlannerService, BrowserSessionFactory],
   exports: [ScriptsService],

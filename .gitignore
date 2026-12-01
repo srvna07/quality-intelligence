@@ -13,3 +13,4 @@ __pycache__/
 *.pyc
 test-results/
 playwright-report/
+.playwright-mcp/

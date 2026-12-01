@@ -1,4 +1,6 @@
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 
 import pytest
@@ -29,6 +31,31 @@ class Credentials:
 
 
 _pages: dict[str, Page] = {}
+
+StepRunner = Callable[[str], AbstractContextManager[None]]
+
+
+def _emit_step(title: str, status: str, started: float) -> None:
+    events.emit(
+        "step",
+        step={"title": title, "status": status, "durationMs": round((time.perf_counter() - started) * 1000)},
+    )
+
+
+@pytest.fixture
+def step() -> StepRunner:
+    @contextmanager
+    def run(title: str) -> Iterator[None]:
+        started = time.perf_counter()
+        events.log(f"Step: {title}")
+        try:
+            yield
+        except BaseException:
+            _emit_step(title, "failed", started)
+            raise
+        _emit_step(title, "passed", started)
+
+    return run
 
 
 @pytest.fixture(scope="session")

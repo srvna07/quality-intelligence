@@ -9,3 +9,4 @@ export * from './script';
 export * from './run';
 export * from './audit';
 export * from './dashboard';
+export * from './ai-job';

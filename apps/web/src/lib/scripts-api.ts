@@ -14,6 +14,7 @@ import type {
   TestScriptVersion,
 } from '@quality-intelligence/shared/types';
 import { jsonRequest } from './api-client';
+import { runAiJob } from './ai-jobs-api';
 import { authFetchJson } from './authorized-fetch';
 
 export const scriptsQueryKey = (projectId: string | null) => ['scripts', projectId] as const;
@@ -29,8 +30,9 @@ export async function listScripts(): Promise<TestScriptSummary[]> {
 }
 
 export async function generateScript(testCaseId: string): Promise<TestScriptDetail> {
-  return testScriptDetailSchema.parse(
-    await authFetchJson(TEST_SCRIPT_API_ROUTES.generate, jsonRequest('POST', { testCaseId })),
+  return runAiJob(
+    authFetchJson(TEST_SCRIPT_API_ROUTES.generate, jsonRequest('POST', { testCaseId })),
+    testScriptDetailSchema,
   );
 }
 
@@ -54,8 +56,9 @@ export async function saveScriptVersion(
 }
 
 export async function healScript(scriptId: string, runId: string): Promise<HealingProposal> {
-  return healingProposalSchema.parse(
-    await authFetchJson(TEST_SCRIPT_API_ROUTES.heal(scriptId), jsonRequest('POST', { runId })),
+  return runAiJob(
+    authFetchJson(TEST_SCRIPT_API_ROUTES.heal(scriptId), jsonRequest('POST', { runId })),
+    healingProposalSchema,
   );
 }
 

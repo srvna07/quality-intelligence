@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test';
 import {
+  AI_JOB_API_ROUTES,
+  AI_JOB_POLL_INTERVAL_MS,
   API_ROUTES,
   LOGIN_ROUTE,
   NAV_LABELS,
@@ -13,6 +15,7 @@ import {
   PROJECT_CONTEXT_HEADERS,
 } from '@quality-intelligence/shared/tokens';
 import type {
+  AiJob,
   Project,
   Requirement,
   TestCase,
@@ -97,8 +100,21 @@ export class ApiSeeder {
     return response.json();
   }
 
+  private async runJob<T>(project: Project, path: string, data: object): Promise<T> {
+    let job = await this.post<AiJob>(project, path, data);
+    while (job.status === 'running') {
+      await new Promise((resolve) => setTimeout(resolve, AI_JOB_POLL_INTERVAL_MS));
+      const response = await this.request.get(`${E2E_API_URL}${AI_JOB_API_ROUTES.detail(job.id)}`, {
+        headers: this.contextHeaders(project),
+      });
+      job = await response.json();
+    }
+    expect(job.status, JSON.stringify(job.error)).toBe('succeeded');
+    return job.result as T;
+  }
+
   async createScript(project: Project, requirement: Requirement): Promise<TestScriptDetail> {
-    const [scenario] = await this.post<TestScenario[]>(
+    const [scenario] = await this.runJob<TestScenario[]>(
       project,
       TEST_DESIGN_API_ROUTES.generateScenarios(requirement.id),
       {},
@@ -106,7 +122,7 @@ export class ApiSeeder {
     await this.post(project, TEST_DESIGN_API_ROUTES.scenarioStatus(scenario.id), {
       status: 'approved',
     });
-    const [testCase] = await this.post<TestCase[]>(
+    const [testCase] = await this.runJob<TestCase[]>(
       project,
       TEST_DESIGN_API_ROUTES.generateTestCases(scenario.id),
       {},
@@ -114,7 +130,7 @@ export class ApiSeeder {
     await this.post(project, TEST_DESIGN_API_ROUTES.testCaseStatus(testCase.id), {
       status: 'approved',
     });
-    return this.post(project, TEST_SCRIPT_API_ROUTES.generate, { testCaseId: testCase.id });
+    return this.runJob(project, TEST_SCRIPT_API_ROUTES.generate, { testCaseId: testCase.id });
   }
 
   async createRequirement(project: Project, title: string): Promise<Requirement> {

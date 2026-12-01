@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import Add from '@mui/icons-material/Add';
@@ -18,6 +17,7 @@ import { ProjectCard } from '../components/projects/project-card';
 import { ProjectFormDialog } from '../components/projects/project-form-dialog';
 import type { RedirectState } from '../components/protected-route';
 import { LoadErrorAlert } from '../components/load-error-alert';
+import { QiLoader } from '../components/qi-loader';
 import { messages } from '../config/messages';
 import { listProjects, projectsQueryKey } from '../lib/projects-api';
 import { useAppDispatch, useAppSelector, useAuthUser } from '../store';
@@ -94,7 +94,7 @@ export default function SelectProjectPage() {
           )}
         </Box>
 
-        {isPending && <CircularProgress />}
+        {isPending && <QiLoader caption={messages.loader.projects} />}
         {isError && (
           <LoadErrorAlert
             message={messages.projects.loadError}

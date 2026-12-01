@@ -1,6 +1,5 @@
 import { Suspense, useState } from 'react';
 import { Outlet } from 'react-router-dom';
-import { PageLoader } from '../page-loader';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Toolbar from '@mui/material/Toolbar';
@@ -8,6 +7,7 @@ import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import MenuOpen from '@mui/icons-material/MenuOpen';
 import MenuIcon from '@mui/icons-material/Menu';
+import { QiLoader } from '../qi-loader';
 import { messages } from '../../config/messages';
 import { PlayfulBackground } from '../playful-background';
 import { AppBreadcrumbs } from './app-breadcrumbs';
@@ -46,7 +46,7 @@ export function AppLayout() {
         <Toolbar />
         <Box sx={contentInnerSx}>
           <AppBreadcrumbs />
-          <Suspense fallback={<PageLoader />}>
+          <Suspense fallback={<QiLoader />}>
             <Outlet />
           </Suspense>
         </Box>

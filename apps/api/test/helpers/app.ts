@@ -1,8 +1,13 @@
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaClient, type UserRole } from '@prisma/client';
-import request from 'supertest';
-import { API_ROUTES, PROJECT_CONTEXT_HEADERS } from '@quality-intelligence/shared/tokens';
+import request, { type Response } from 'supertest';
+import {
+  AI_JOB_API_ROUTES,
+  API_ROUTES,
+  PROJECT_CONTEXT_HEADERS,
+} from '@quality-intelligence/shared/tokens';
+import type { AiJob } from '@quality-intelligence/shared/types';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
 import { GeminiService } from '../../src/ai/gemini.service';
@@ -61,3 +66,24 @@ export const contextHeaders = (token: string, projectId: string, environmentId: 
   [PROJECT_CONTEXT_HEADERS.project]: projectId,
   [PROJECT_CONTEXT_HEADERS.environment]: environmentId,
 });
+
+const JOB_POLL_MS = 100;
+
+export interface SettledJob {
+  body: Response['body'];
+  job: AiJob;
+}
+
+export async function settleJob(
+  context: TestContext,
+  headers: Record<string, string>,
+  response: { body: AiJob },
+): Promise<SettledJob> {
+  let job = response.body;
+  while (job.status === 'running') {
+    await new Promise((resolve) => setTimeout(resolve, JOB_POLL_MS));
+    job = (await context.http().get(AI_JOB_API_ROUTES.detail(job.id)).set(headers).expect(200))
+      .body;
+  }
+  return { body: job.result, job };
+}

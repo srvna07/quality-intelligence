@@ -14,18 +14,18 @@ import { RequireProjectContext } from './components/require-project-context';
 import { SessionRestore } from './components/session-restore';
 import { navEntries } from './config/nav-config';
 import { CATCH_ALL_PATH } from './config/routes';
-import { PageLoader } from './components/page-loader';
 const LoginPage = lazy(() => import('./pages/login-page'));
 const SelectProjectPage = lazy(() => import('./pages/select-project-page'));
 const SkillDetailPage = lazy(() => import('./pages/skill-detail-page'));
 const TestRunDetailPage = lazy(() => import('./pages/test-run-detail-page'));
 const TestScriptDetailPage = lazy(() => import('./pages/test-script-detail-page'));
+import { QiLoader } from './components/qi-loader';
 
 export default function App() {
   return (
     <>
       <SessionRestore />
-      <Suspense fallback={<PageLoader />}>
+      <Suspense fallback={<QiLoader variant="fullscreen" />}>
         <Routes>
           <Route path={LOGIN_ROUTE} element={<LoginPage />} />
           <Route element={<ProtectedRoute />}>

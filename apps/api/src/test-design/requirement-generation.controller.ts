@@ -20,23 +20,19 @@ import {
 import {
   generateScenariosInputSchema,
   type LatestAnalysisResponse,
-  type RequirementAnalysis,
-  type TestScenario,
+  type AiJob,
 } from '@quality-intelligence/shared/types';
 import type { z } from 'zod';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
+import { AiJobDto } from '../ai-jobs/dto/ai-job.dto';
+import { AiJobsService } from '../ai-jobs/ai-jobs.service';
 import {
   ProjectContext,
   ProjectContextGuard,
   type ProjectContextValue,
 } from '../projects/project-context';
-import {
-  GenerateScenariosDto,
-  LatestAnalysisDto,
-  RequirementAnalysisDto,
-  TestScenarioDto,
-} from './dto/test-design.dto';
+import { GenerateScenariosDto, LatestAnalysisDto } from './dto/test-design.dto';
 import { TestDesignService } from './test-design.service';
 
 @ApiTags(REQUIREMENTS_CONTROLLER_PATH)
@@ -45,7 +41,10 @@ import { TestDesignService } from './test-design.service';
 @UseGuards(JwtAuthGuard, ProjectContextGuard)
 @Controller(REQUIREMENTS_CONTROLLER_PATH)
 export class RequirementGenerationController {
-  constructor(private readonly testDesign: TestDesignService) {}
+  constructor(
+    private readonly testDesign: TestDesignService,
+    private readonly jobs: AiJobsService,
+  ) {}
 
   @Get(`:requirementId/${TEST_DESIGN_ENDPOINTS.analysis}`)
   @ApiOperation({ summary: 'Get the latest AI analysis of a requirement' })
@@ -60,29 +59,33 @@ export class RequirementGenerationController {
   @Post(`:requirementId/${TEST_DESIGN_ENDPOINTS.analysis}`)
   @UseGuards(ThrottlerGuard)
   @ApiOperation({ summary: 'Run the requirement analysis skill' })
-  @ApiResponse({ status: HttpStatus.CREATED, type: RequirementAnalysisDto })
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiResponse({ status: HttpStatus.ACCEPTED, type: AiJobDto, description: 'Result: analysis' })
   @ApiResponse({ status: HttpStatus.SERVICE_UNAVAILABLE, description: AI_MESSAGES.notConfigured })
-  @ApiResponse({ status: HttpStatus.BAD_GATEWAY, description: AI_MESSAGES.failed })
   analyze(
     @ProjectContext() { projectId }: ProjectContextValue,
     @Param('requirementId', ParseUUIDPipe) requirementId: string,
-  ): Promise<RequirementAnalysis> {
-    return this.testDesign.analyze(projectId, requirementId);
+  ): Promise<AiJob> {
+    return this.jobs.start(projectId, 'analysis', () =>
+      this.testDesign.analyze(projectId, requirementId),
+    );
   }
 
   @Post(`:requirementId/${TEST_DESIGN_ENDPOINTS.generateScenarios}`)
   @UseGuards(ThrottlerGuard)
-  @HttpCode(HttpStatus.OK)
+  @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({ summary: 'Generate draft test scenarios; replaces earlier AI drafts' })
   @ApiBody({ type: GenerateScenariosDto })
-  @ApiResponse({ status: HttpStatus.OK, type: [TestScenarioDto] })
+  @ApiResponse({ status: HttpStatus.ACCEPTED, type: AiJobDto, description: 'Result: scenarios' })
   @ApiResponse({ status: HttpStatus.CONFLICT, description: AI_MESSAGES.busy })
   generateScenarios(
     @ProjectContext() { projectId }: ProjectContextValue,
     @Param('requirementId', ParseUUIDPipe) requirementId: string,
     @Body(new ZodValidationPipe(generateScenariosInputSchema))
     { refreshAnalysis }: z.output<typeof generateScenariosInputSchema>,
-  ): Promise<TestScenario[]> {
-    return this.testDesign.generateScenarios(projectId, requirementId, refreshAnalysis);
+  ): Promise<AiJob> {
+    return this.jobs.start(projectId, 'scenarios', () =>
+      this.testDesign.generateScenarios(projectId, requirementId, refreshAnalysis),
+    );
   }
 }

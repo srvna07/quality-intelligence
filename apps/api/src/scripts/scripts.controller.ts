@@ -29,10 +29,13 @@ import {
   type TestScriptDetail,
   type TestScriptSummary,
   type TestScriptVersion,
+  type AiJob,
 } from '@quality-intelligence/shared/types';
 import { RequirePermission } from '../auth/permissions.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
+import { AiJobDto } from '../ai-jobs/dto/ai-job.dto';
+import { AiJobsService } from '../ai-jobs/ai-jobs.service';
 import {
   ProjectContext,
   ProjectContextGuard,
@@ -57,7 +60,10 @@ const { healing, approve, reject } = TEST_SCRIPT_ENDPOINTS;
 @UseGuards(JwtAuthGuard, ProjectContextGuard)
 @Controller(TEST_SCRIPTS_CONTROLLER_PATH)
 export class ScriptsController {
-  constructor(private readonly scripts: ScriptsService) {}
+  constructor(
+    private readonly scripts: ScriptsService,
+    private readonly jobs: AiJobsService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'List test scripts for the selected project' })
@@ -68,19 +74,21 @@ export class ScriptsController {
 
   @Post(TEST_SCRIPT_ENDPOINTS.generate)
   @UseGuards(ThrottlerGuard)
-  @HttpCode(HttpStatus.OK)
+  @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
     summary: 'Explore the selected environment with Playwright MCP and write a pytest script',
   })
   @ApiBody({ type: GenerateScriptDto })
-  @ApiResponse({ status: HttpStatus.OK, type: TestScriptDetailDto })
+  @ApiResponse({ status: HttpStatus.ACCEPTED, type: AiJobDto, description: 'Result: script' })
   @ApiResponse({ status: HttpStatus.BAD_REQUEST, description: SCRIPT_MESSAGES.testCaseNotApproved })
   @ApiResponse({ status: HttpStatus.SERVICE_UNAVAILABLE, description: AI_MESSAGES.notConfigured })
   generate(
     @ProjectContext() { projectId, environmentId }: ProjectContextValue,
     @Body(new ZodValidationPipe(generateScriptInputSchema)) { testCaseId }: GenerateScriptInput,
-  ): Promise<TestScriptDetail> {
-    return this.scripts.generate(projectId, environmentId, testCaseId);
+  ): Promise<AiJob> {
+    return this.jobs.start(projectId, 'script', () =>
+      this.scripts.generate(projectId, environmentId, testCaseId),
+    );
   }
 
   @Get(':scriptId')
@@ -117,16 +125,19 @@ export class ScriptsController {
 
   @Post(`:scriptId/${TEST_SCRIPT_ENDPOINTS.heal}`)
   @UseGuards(ThrottlerGuard)
+  @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({ summary: 'Propose a fix for a failed run, for human approval' })
   @ApiBody({ type: HealScriptDto })
-  @ApiResponse({ status: HttpStatus.CREATED, type: HealingProposalDto })
+  @ApiResponse({ status: HttpStatus.ACCEPTED, type: AiJobDto, description: 'Result: proposal' })
   @ApiResponse({ status: HttpStatus.BAD_REQUEST, description: SCRIPT_MESSAGES.runNotFailed })
   heal(
     @ProjectContext() { projectId }: ProjectContextValue,
     @Param('scriptId', ParseUUIDPipe) scriptId: string,
     @Body(new ZodValidationPipe(healScriptInputSchema)) { runId }: HealScriptInput,
-  ): Promise<HealingProposal> {
-    return this.scripts.heal(projectId, scriptId, runId);
+  ): Promise<AiJob> {
+    return this.jobs.start(projectId, 'healing', () =>
+      this.scripts.heal(projectId, scriptId, runId),
+    );
   }
 
   @Get(`:scriptId/${healing}`)

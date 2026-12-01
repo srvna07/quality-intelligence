@@ -19,11 +19,11 @@ import type { TestScenario } from '@quality-intelligence/shared/types';
 import { EmptyStateCard } from '../components/empty-state-card';
 import { PageHeader } from '../components/page-header';
 import { AnalysisCard } from '../components/test-design/analysis-card';
-import { GenerationProgress } from '../components/test-design/generation-progress';
 import { RequirementPicker } from '../components/test-design/requirement-picker';
 import { ScenarioCard } from '../components/test-design/scenario-card';
 import { ScenarioFormDialog } from '../components/test-design/scenario-form-dialog';
 import { toolbarSx } from '../components/test-design/test-design-styles';
+import { QiLoader } from '../components/qi-loader';
 import { messages } from '../config/messages';
 import { TEST_DESIGN_PARAMS } from '../config/routes';
 import { getApiErrorMessage } from '../lib/form-errors';
@@ -155,8 +155,8 @@ export default function TestScenariosPage() {
           {actionError}
         </Alert>
       )}
-      {generate.isPending && <GenerationProgress steps={messages.testDesign.scenarioSteps} />}
-      {generateCases.isPending && <GenerationProgress steps={messages.testDesign.caseSteps} />}
+      {generate.isPending && <QiLoader caption={messages.loader.scenarios} />}
+      {generateCases.isPending && <QiLoader caption={messages.loader.testCases} />}
 
       {!requirementId && (
         <EmptyStateCard

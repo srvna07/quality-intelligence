@@ -68,7 +68,7 @@ export async function fetchJson<T = unknown>(
   try {
     res = await fetch(`${env.apiUrl}${endpoint}`, { ...options, headers });
   } catch {
-    throw new ApiError(messages.errors.network, HTTP_STATUS.NETWORK_ERROR);
+    throw new ApiError(messages.errors.network(env.apiUrl), HTTP_STATUS.NETWORK_ERROR);
   }
 
   if (!res.ok) throw await toApiError(res);
@@ -83,7 +83,7 @@ export async function fetchBlob(endpoint: string, options: RequestInit = {}): Pr
   try {
     res = await fetch(`${env.apiUrl}${endpoint}`, options);
   } catch {
-    throw new ApiError(messages.errors.network, HTTP_STATUS.NETWORK_ERROR);
+    throw new ApiError(messages.errors.network(env.apiUrl), HTTP_STATUS.NETWORK_ERROR);
   }
   if (!res.ok) throw await toApiError(res);
   return res.blob();

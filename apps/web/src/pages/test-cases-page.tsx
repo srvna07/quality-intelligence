@@ -23,6 +23,7 @@ import { RequirementPicker } from '../components/test-design/requirement-picker'
 import { TestCaseCard } from '../components/test-design/test-case-card';
 import { TestCaseFormDialog } from '../components/test-design/test-case-form-dialog';
 import { toolbarSx } from '../components/test-design/test-design-styles';
+import { QiLoader } from '../components/qi-loader';
 import { messages } from '../config/messages';
 import { TEST_DESIGN_PARAMS } from '../config/routes';
 import { getApiErrorMessage } from '../lib/form-errors';
@@ -133,6 +134,7 @@ export default function TestCasesPage() {
           {actionError}
         </Alert>
       )}
+      {generateScript.isPending && <QiLoader caption={messages.loader.script} />}
       {casesQuery.isError && (
         <LoadErrorAlert
           message={messages.testDesign.loadError}

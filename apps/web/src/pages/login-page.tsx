@@ -18,7 +18,7 @@ import { iconSizes } from '@quality-intelligence/shared';
 import { BRAND_NAME, SELECT_PROJECT_ROUTE } from '@quality-intelligence/shared/tokens';
 import { loginSchema } from '@quality-intelligence/shared/types';
 import type { LoginInput } from '@quality-intelligence/shared/types';
-import { PageLoader } from '../components/page-loader';
+import { QiLoader } from '../components/qi-loader';
 import { PixelGrid } from '../components/pixel-grid/pixel-grid';
 import type { RedirectState } from '../components/protected-route';
 import { assets } from '../config/assets';
@@ -70,7 +70,7 @@ export default function LoginPage() {
   const redirectTo =
     (location.state as RedirectState | null)?.from?.pathname ?? SELECT_PROJECT_ROUTE;
 
-  if (isRestoring) return <PageLoader />;
+  if (isRestoring) return <QiLoader variant="fullscreen" caption={messages.loader.session} />;
   if (isLoggedIn) return <Navigate to={redirectTo} replace />;
 
   const apiErrorMessage = getApiErrorMessage(error);

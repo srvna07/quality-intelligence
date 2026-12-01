@@ -10,7 +10,7 @@
   "scripts": {
     "build": "pnpm -r build",
     "build:shared": "pnpm --filter @quality-intelligence/shared build",
-    "dev": "pnpm build:shared && pnpm db:up && pnpm --parallel --filter @quality-intelligence/api --filter @quality-intelligence/web dev",
+    "dev": "pnpm build:shared && pnpm db:up && pnpm --parallel --no-bail --filter @quality-intelligence/api --filter @quality-intelligence/web dev",
     "dev:api": "pnpm --filter @quality-intelligence/api dev",
     "dev:web": "pnpm --filter @quality-intelligence/web dev",
     "typecheck": "pnpm build:shared && pnpm -r typecheck",

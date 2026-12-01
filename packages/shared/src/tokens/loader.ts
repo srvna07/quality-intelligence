@@ -1,0 +1,14 @@
+export const LOADER_LOGO_HEIGHT_PX = 80;
+export const LOADER_INLINE_LOGO_HEIGHT_PX = 48;
+export const LOADER_BAR_WIDTH_PX = 120;
+export const LOADER_BAR_HEIGHT_PX = 3;
+export const LOADER_GLOW_INNER_PX = 6;
+export const LOADER_GLOW_OUTER_PX = 18;
+export const LOADER_BREATH_SCALE = 1.04;
+export const LOADER_SWEEP_DURATION_MS = 1600;
+export const LOADER_PULSE_DURATION_MS = 2400;
+export const LOADER_BAR_DURATION_MS = 1400;
+export const LOADER_FADE_DELAY_MS = 200;
+export const LOADER_FADE_DURATION_MS = 300;
+export const LOADER_SHEEN_OPACITY = 0.8;
+export const LOADER_GLOW_OPACITY = 0.45;

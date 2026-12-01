@@ -22,6 +22,11 @@ export const readFixture = (name: string): unknown =>
 export class FakeGeminiService {
   readonly calls: string[] = [];
   failNext: Error | null = null;
+  delayMs = 0;
+
+  private async think() {
+    if (this.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, this.delayMs));
+  }
 
   isConfigured() {
     return true;
@@ -33,6 +38,7 @@ export class FakeGeminiService {
 
   async generateJson<T>({ label, prompt, schema }: JsonGenerationRequest<T>): Promise<T> {
     this.calls.push(label);
+    await this.think();
     if (prompt.includes(AI_FAILURE_MARKER)) throw new BadGatewayException(AI_MESSAGES.failed);
     if (this.failNext) {
       const error = this.failNext;
@@ -44,6 +50,7 @@ export class FakeGeminiService {
 
   async toolTurn(): Promise<ToolTurnResult> {
     this.calls.push('planner turn');
+    await this.think();
     return {
       content: { role: 'model', parts: [{ text: 'Explored the todo page.' }] },
       calls: [],

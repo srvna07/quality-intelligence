@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
-import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import {
   NAV_LABELS,
@@ -24,12 +23,12 @@ import {
 import { LoadErrorAlert } from '../components/load-error-alert';
 import { PageHeader } from '../components/page-header';
 import { RunStatusChip } from '../components/runs/run-status-chip';
+import { QiLoader } from '../components/qi-loader';
 import { messages } from '../config/messages';
 import { dashboardQueryKey, getDashboardSummary } from '../lib/dashboard-api';
 import { formatDateTime } from '../lib/format-date';
 import { useAppSelector, useAuthUser } from '../store';
 
-const SKELETON_HEIGHT = 420;
 const NO_VALUE = '—';
 
 const asPercent = (value: number | null) => (value === null ? NO_VALUE : `${value}%`);
@@ -73,7 +72,7 @@ export default function DashboardPage() {
           isRetrying={isFetching}
         />
       )}
-      {isPending && <Skeleton variant="rounded" height={SKELETON_HEIGHT} />}
+      {isPending && <QiLoader variant="fullscreen" caption={messages.loader.project} />}
       {data && (
         <>
           <Box sx={kpiGridSx}>

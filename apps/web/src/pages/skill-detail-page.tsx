@@ -5,7 +5,6 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -25,6 +24,7 @@ import { MarkdownPreview } from '../components/markdown-preview';
 import { LoadErrorAlert } from '../components/load-error-alert';
 import { PageHeader } from '../components/page-header';
 import { formDialogPaperSx } from '../components/form-dialog-styles';
+import { QiLoader } from '../components/qi-loader';
 import { messages } from '../config/messages';
 import { getApiErrorMessage } from '../lib/form-errors';
 import { formatDateTime } from '../lib/format-date';
@@ -103,7 +103,7 @@ export default function SkillDetailPage() {
     onSuccess: refresh,
   });
 
-  if (skillQuery.isPending) return <CircularProgress />;
+  if (skillQuery.isPending) return <QiLoader />;
   if (!skill)
     return (
       <LoadErrorAlert
@@ -192,7 +192,7 @@ export default function SkillDetailPage() {
 
         {tab === 'history' && (
           <Box sx={versionListSx}>
-            {versionsQuery.isPending && <CircularProgress />}
+            {versionsQuery.isPending && <QiLoader />}
             {versionsQuery.data?.map((version) => {
               const isActive = version.id === skill.activeVersionId;
               return (

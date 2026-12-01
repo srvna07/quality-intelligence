@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { existsSync } from 'fs';
 import { Prisma } from '@prisma/client';
 import {
@@ -27,25 +32,34 @@ import { runArtifactPath, TRACE_ARTIFACT_NAME } from '../common/utils/run-artifa
 import { ProjectsService } from '../projects/projects.service';
 import { TestDesignService } from '../test-design/test-design.service';
 import { ScriptPlannerService } from './script-planner.service';
-import { SLEEP_PATTERN } from './scripts.constants';
+import { ASSERTION_PATTERN, SLEEP_PATTERN, STEP_BLOCK_PATTERN } from './scripts.constants';
 import { readTraceActions } from './trace-reader';
 
 const APPROVED = 'approved';
 const PENDING = 'pending';
 const FAILED_RUN = 'failed';
 
-const noSleeps = (code: string) => !SLEEP_PATTERN.test(code);
-const generatedScriptSchema = playwrightScriptOutputSchema.refine(
-  (output) => noSleeps(output.code),
+const SCRIPT_QUALITY_RULES = [
+  { valid: (code: string) => !SLEEP_PATTERN.test(code), message: SCRIPT_MESSAGES.sleepNotAllowed },
   {
-    message: SCRIPT_MESSAGES.sleepNotAllowed,
-    path: ['code'],
+    valid: (code: string) => ASSERTION_PATTERN.test(code),
+    message: SCRIPT_MESSAGES.assertionRequired,
   },
-);
-const healedScriptSchema = testHealingOutputSchema.refine((output) => noSleeps(output.code), {
-  message: SCRIPT_MESSAGES.sleepNotAllowed,
-  path: ['code'],
-});
+  { valid: (code: string) => STEP_BLOCK_PATTERN.test(code), message: SCRIPT_MESSAGES.stepRequired },
+];
+
+const withQualityRules = <T extends { code: string }>(schema: z.ZodType<T>) =>
+  SCRIPT_QUALITY_RULES.reduce<z.ZodType<T>>(
+    (current, rule) =>
+      current.refine((output) => rule.valid(output.code), {
+        message: rule.message,
+        path: ['code'],
+      }),
+    schema,
+  );
+
+const generatedScriptSchema = withQualityRules(playwrightScriptOutputSchema);
+const healedScriptSchema = withQualityRules(testHealingOutputSchema);
 const explorationSchema = z.array(explorationStepSchema);
 
 const scriptInclude = {
@@ -198,6 +212,7 @@ export class ScriptsService {
         environment,
         goal,
       });
+      this.assertReachable(exploration.blockedStatus, environment.baseUrl);
 
       const prompt = await this.prompts.load(
         SKILL_SLUGS.playwrightPythonScript,
@@ -261,6 +276,7 @@ export class ScriptsService {
         environment,
         goal,
       });
+      this.assertReachable(exploration.blockedStatus, environment.baseUrl);
 
       const prompt = await this.prompts.load(SKILL_SLUGS.testHealing, 'testHealing');
       const output = await this.gemini.generateJson({
@@ -363,6 +379,12 @@ export class ScriptsService {
       data: { currentVersionId: created.id },
     });
     return created;
+  }
+
+  private assertReachable(status: number | null, baseUrl: string): void {
+    if (status !== null) {
+      throw new UnprocessableEntityException(SCRIPT_MESSAGES.environmentBlocked(status, baseUrl));
+    }
   }
 
   private async findRow(projectId: string, scriptId: string): Promise<ScriptRow> {

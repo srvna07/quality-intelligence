@@ -1,3 +1,4 @@
+import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -5,6 +6,8 @@ import type { FunctionDeclaration } from '@google/genai';
 import { getConfig } from '../common/config/env.config';
 import { childProcessEnv } from '../common/utils/child-env';
 import {
+  ALLOWED_ORIGIN_SEPARATOR,
+  MCP_OUTPUT_DIR_NAME,
   BROWSER_VIEWPORT,
   MCP_CLIENT_NAME,
   MCP_CLIENT_VERSION,
@@ -32,7 +35,7 @@ export class BrowserSession {
     readonly tools: FunctionDeclaration[],
   ) {}
 
-  static async start(allowedOrigin: string): Promise<BrowserSession> {
+  static async start(allowedOrigins: string[]): Promise<BrowserSession> {
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: [
@@ -46,7 +49,9 @@ export class BrowserSession {
         '--image-responses',
         'omit',
         '--allowed-origins',
-        allowedOrigin,
+        allowedOrigins.join(ALLOWED_ORIGIN_SEPARATOR),
+        '--output-dir',
+        join(tmpdir(), MCP_OUTPUT_DIR_NAME),
       ],
       env: childProcessEnv({ PLAYWRIGHT_BROWSERS_PATH: getConfig().PLAYWRIGHT_BROWSERS_PATH }),
       stderr: 'ignore',

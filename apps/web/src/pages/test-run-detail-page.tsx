@@ -5,7 +5,6 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import AutoFixHigh from '@mui/icons-material/AutoFixHigh';
@@ -21,6 +20,7 @@ import type { RunArtifact } from '@quality-intelligence/shared/types';
 import { LoadErrorAlert } from '../components/load-error-alert';
 import { PageHeader } from '../components/page-header';
 import { RunStatusChip } from '../components/runs/run-status-chip';
+import { QiLoader } from '../components/qi-loader';
 import { messages } from '../config/messages';
 import { SCRIPT_TAB_PARAM } from '../config/routes';
 import { getApiErrorMessage } from '../lib/form-errors';
@@ -86,7 +86,7 @@ export default function TestRunDetailPage() {
     },
   });
 
-  if (runQuery.isPending) return <CircularProgress />;
+  if (runQuery.isPending) return <QiLoader />;
   if (!run)
     return (
       <LoadErrorAlert
@@ -146,6 +146,7 @@ export default function TestRunDetailPage() {
           </>
         }
       />
+      {heal.isPending && <QiLoader caption={messages.loader.healing} />}
       {actionError && (
         <Alert severity="error" sx={pageAlertSx}>
           {actionError}

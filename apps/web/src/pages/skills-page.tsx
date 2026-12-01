@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import {
   NAV_LABELS,
@@ -14,6 +13,7 @@ import {
 import { LoadErrorAlert } from '../components/load-error-alert';
 import { PageHeader } from '../components/page-header';
 import { toneChipSx } from '../components/tone-chip-styles';
+import { QiLoader } from '../components/qi-loader';
 import { messages } from '../config/messages';
 import { listSkills, skillsQueryKey } from '../lib/skills-api';
 import { cardGridSx } from './list-page-styles';
@@ -35,7 +35,7 @@ export default function SkillsPage() {
   return (
     <>
       <PageHeader title={NAV_LABELS.skills} subtitle={messages.skills.subtitle} />
-      {isPending && <CircularProgress />}
+      {isPending && <QiLoader />}
       {isError && (
         <LoadErrorAlert
           message={messages.skills.loadError}

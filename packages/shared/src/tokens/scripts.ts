@@ -76,5 +76,10 @@ export const SCRIPT_MESSAGES = {
   browserUnavailable:
     'The browser automation service could not start. Check that Playwright browsers are installed.',
   sleepNotAllowed: 'Generated scripts must not use fixed sleeps.',
+  assertionRequired:
+    'The script must check the expected results with at least one expect(...) assertion on what the exploration observed.',
+  stepRequired: 'Wrap each test case step in a with step("...") block.',
+  environmentBlocked: (status: number, baseUrl: string) =>
+    `${baseUrl} answered HTTP ${status} to the test browser, so there was nothing to explore and no script was written. The site may block automated browsers; use an environment that allows them or check the URL.`,
   busy: 'A script generation or healing is already running for this item.',
 } as const;

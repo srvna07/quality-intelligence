@@ -5,7 +5,6 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
@@ -26,6 +25,7 @@ import { DiffView } from '../components/diff-view';
 import { LoadErrorAlert } from '../components/load-error-alert';
 import { PageHeader } from '../components/page-header';
 import { toneChipSx } from '../components/tone-chip-styles';
+import { QiLoader } from '../components/qi-loader';
 import { messages } from '../config/messages';
 import { SCRIPT_TAB_PARAM, SCRIPT_TABS, type ScriptTab } from '../config/routes';
 import { getApiErrorMessage } from '../lib/form-errors';
@@ -119,7 +119,7 @@ export default function TestScriptDetailPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scripts'] }),
   });
 
-  if (scriptQuery.isPending) return <CircularProgress />;
+  if (scriptQuery.isPending) return <QiLoader />;
   if (!script)
     return (
       <LoadErrorAlert
@@ -219,7 +219,7 @@ export default function TestScriptDetailPage() {
 
         {tab === 'versions' && (
           <Box sx={versionListSx}>
-            {versionsQuery.isPending && <CircularProgress />}
+            {versionsQuery.isPending && <QiLoader />}
             {versionsQuery.data?.map((version) => {
               const isCurrent = version.id === script.currentVersionId;
               return (
@@ -291,7 +291,7 @@ export default function TestScriptDetailPage() {
 
         {tab === 'exploration' && (
           <Box sx={versionListSx}>
-            {versionsQuery.isPending && <CircularProgress />}
+            {versionsQuery.isPending && <QiLoader />}
             {versionsQuery.isSuccess && !latestExploration && (
               <Typography color="text.secondary">{messages.scripts.noExploration}</Typography>
             )}

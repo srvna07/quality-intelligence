@@ -2,11 +2,24 @@
 
 ## Morning summary
 
-In progress (last update 22:45 IST). This section is rewritten at the end of the run.
+Last update 04:15 IST. The 2-hour task list is near the end of section "Your 2-hour task list".
 
-- Done: Phases 1 to 6, Stage B, Stage C (API, web component and browser e2e with axe), Stage E (roles, audit, health, logs, shutdown, Docker images build), most of Stage F (dark mode, unsaved guard, a11y fixes, responsive checks).
-- Last full gate: format, lint (0 errors, 3 accepted warnings), typecheck and build pass. API tests: 8 files and 56 tests. Web tests: 6 files and 14 tests. Browser e2e: 15 journeys, all passing.
-- Needs your input: a `GEMINI_API_KEY` in `apps/api/.env` to run the real Gemini smoke test (none ran; all AI is verified with fixtures).
+- **Task 1, "Unable to reach the server": fixed.** The root cause was that the API was not running: your old `pnpm dev` from 23:02 still held port 6001, and the new run's web failure stopped its API. Long AI calls now run as background jobs that the page polls. The error message names the API address. `pnpm dev` no longer stops the API when web fails. Verified on your exact Cricbuzz case (4 scenarios, about 11 s).
+- **Task 2, loader: done.** The "Qi" mark only, with a letter-shaped navy-to-teal glow, a glass sheen and a breathing scale. It respects reduced motion and is used for session restore, routes, project switch and every AI wait. Screenshots are in `docs/screenshots/loader/`.
+- **Task 3, real pipeline:**
+  - negative: passed end to end.
+  - multistep: deliberately failed, then the healing proposal appeared.
+  - form: reached script generation; the dev API's watch-mode restart killed the job, and the same generation succeeds on a stable API in 48 s.
+  - Steps now stream live through a `step` fixture, with the skills updated.
+  - Mocked CI journeys were updated for all three styles.
+- **Please do:**
+  1. `Stop-Process -Id 22348,23168,19184` (your old dev session, which I was not allowed to stop), then `pnpm dev`.
+  2. `pnpm --filter @quality-intelligence/api db:migrate` for the new run-duration index.
+- **Open items:**
+  - AI jobs live in API memory, so a restart loses them; database-backed jobs are next.
+  - NestJS 11, React Router 7 and Zod 4 upgrades.
+  - No separate worker container.
+  - A light logo variant for dark mode.
 
 ## Overnight brief (source of truth for every resumed run)
 
@@ -250,3 +263,102 @@ Gate after loop 4: format, lint (0 errors), typecheck and build pass; API 57 tes
 
 Gate after loop 5 (rebuild requested by you): format, lint (0 errors), typecheck and build pass; API 172 tests (57 + 115 matrix) and web 20 tests pass. **Browser e2e: 23 of 24 passed and 1 failed.** The first test of the run (light-mode accessibility sweep) timed out at sign-in on a blank page. Cause: the `pnpm install` for the dependency overrides cleared Vite's dependency cache, and the first test hit the dev server while it was still re-optimising and reloading. This was a harness cold-start problem, not an app regression.
 - Fix: `signIn` now waits up to 60 s for the login form and for the first lazily loaded page (`COLD_START_TIMEOUT_MS`). The repo browser path setup moved into `support/env.ts` (`useRepoBrowsers`). A browser-based global warm-up was tried and dropped, because Playwright resolves its browser path before global setup can change it.
+
+## Your 2-hour task list (started 02:20 IST)
+
+### Task 1: "Unable to reach the server" on Test Scenarios (fixed)
+
+**Root cause.** Nothing was listening on port 6002, so the API was not running. The web app reports any network-level failure as "Unable to reach the server".
+- Your `pnpm dev` from 23:02 the night before was still running in the background: a stale Vite on 6001, a `nest start --watch` API watcher, and the parent pnpm. The new `pnpm dev` then failed on "Port 6001 is already in use".
+- `pnpm --parallel` stops all packages when one fails, so the new API was killed along with web.
+- Overnight, the old API watcher's app had stopped. `nest --watch` stops serving when a rebuild fails part-way while files are being edited, and later two watchers raced for port 6002 with `EADDRINUSE`.
+- With the API running, your exact case (Cricbuzz, Production, "Quick Access section") generated 4 scenarios in about 11 s with real Gemini. So Gemini, CORS and the proxy were not at fault.
+
+**Fixes:**
+1. **Long AI calls are now background jobs with polling.**
+   - New `AiJobsModule`: `POST` analysis, generate scenarios, generate test cases, generate script and heal now return `202` with an AI job. The web polls `GET /api/v1/ai-jobs/:id` every 1.5 s (`runAiJob`).
+   - Before this, a request could exceed Node's default 300 s request timeout: script generation runs up to 30 MCP browser steps plus Gemini retries. That would surface as the same network error. Now no single request runs longer than about 1 s.
+   - Validation errors (404 unknown id, 400 not approved, 409 busy, 503 AI not configured) still return immediately: the job waits a 1 s fast-fail window (`AI_JOB_FAST_FAIL_MS`) and rethrows HTTP errors that happen in it.
+   - Gemini failures come back on the job as `{ status, message }`, so the UI shows the real message, for example "The AI could not produce a valid result after several tries." Unknown errors map to that message and are never shown raw.
+   - Jobs are scoped to the project (another project's job id gives 404) and expire 10 minutes after they finish.
+   - Decision, logged: the job store is in memory, the same single-instance assumption as the existing in-flight lock. Several API instances would need Redis or a database table.
+2. **The network error now says what is wrong:** "Can't reach the API at http://localhost:6002. Make sure the API is running, then try again." This replaces "Unable to reach the server. Check your connection".
+3. **`pnpm dev` uses `--no-bail`,** so a web start failure (such as a busy port) no longer kills the API.
+4. **Verified end to end** against the running API with real Gemini, for your exact case: `POST` returns `202` (job running) after 1.1 s, the job succeeded at 10.4 s with 4 scenarios, and an unknown requirement still gets an immediate `404 Requirement not found`.
+5. **Tests:** the API e2e tests use a `settleJob` helper. The AI-failure test now expects the job to fail with `502` and the real message, instead of an opaque `500`. API suite: 172 of 172 pass.
+- **Your action:** stop the old dev session (`Stop-Process -Id 22348,23168,19184`) before your next `pnpm dev`. I was not allowed to stop it.
+
+### Task 2: QI loader (done)
+
+- `components/qi-loader.tsx` (variants `fullscreen` and `inline`, optional `caption`, and `active` for a smooth fade-out). Styles are in `qi-loader-styles.ts`. All sizes, durations and opacities are tokens in `packages/shared/src/tokens/loader.ts`, and every colour comes from the theme (`brand.indigo`, `brand.teal`, `common.white`).
+- Logo: `public/logo-mark.png`, the "Qi" mark only. I checked it: it has a real alpha channel and no white halo (0 light edge pixels), so no SVG trace was needed. `logo.png` is opaque with a grey background, which was the box behind the logo.
+- Look: the mark is 80 px high with a 1 → 1.04 breathing scale. The glow is navy-to-teal and follows the letter shapes (a breathing double `drop-shadow`), with no circle or plate behind it. A glass sheen sweeps diagonally every 1.6 s, masked to the logo's alpha so only the letters shine. Below it are a thin 120 px gradient indeterminate bar and the caption. It fades in after 200 ms, so fast loads never flash. With `prefers-reduced-motion`, there is no sweep, scale or slide, only a gentle opacity pulse; I verified the sheen is hidden.
+- Accessible: `role="status"` and `aria-live="polite"`. Without a caption it has a visually hidden "Loading" label; with a caption, the caption is the announcement.
+- Used for:
+  - Session restore: fullscreen; in `ProtectedRoute` it fades out over the revealed page.
+  - Lazy routes: fullscreen at the top level, inline inside the layout.
+  - Project switching: the dashboard load, "Loading project…".
+  - Project list: "Loading projects…".
+  - Every AI wait: "Generating scenarios…", "Generating test cases…", "Exploring the app and writing the script…", "Diagnosing the failure…".
+  - Page-level loads: requirements, skills, skill, script and run details, and the versions panels.
+- The fake timed stepper `GenerationProgress` (it advanced every 12 s whatever the real progress) and `PageLoader` were removed. Button spinners are unchanged.
+- Refinement round: the first version had a round radial glow, which read as a circle behind the logo, and a faint sheen, and in dark mode the navy letters sank into the background. Version 2 uses the letter-shaped glow, a brighter and tighter sheen band and more spacing.
+- Screenshots:
+  - Light: `docs/screenshots/loader/loader-light.png`; sweep frames in `loader-light-sweep.png` (frame 2 shows the sheen on the letters).
+  - Dark: `loader-dark.png` and `loader-dark-sweep.png` (frame 3).
+
+### Task 3: full pipeline through the real app (in progress)
+
+- Tooling deviation: this session has no Playwright MCP tools, so I drove the running app (web on 6001, API on 6002, real Gemini, your dev database) with a Playwright script that does the same thing: real clicks, screenshots at each stage, and console and network tracing.
+- Seeded two demo projects through the API, both with a `dev` environment:
+  - "QI E2E The Internet" (`https://the-internet.herokuapp.com`, test credentials stored encrypted on the environment), with requirements **form** "Sign in with valid credentials" and **negative** "Sign-in rejects an invalid password".
+  - "QI E2E TodoMVC" (`https://demo.playwright.dev/todomvc`), with requirement **multistep** "Manage a todo list from add to clear completed".
+- **Bug found, run 1:** generating test cases never finished. Network tracing showed `ERR_CONNECTION_REFUSED` on the job poll at 03:25:28, which means the API went down mid-generation.
+  - Cause: two `nest start --watch` API processes were running at once: your old session's, and mine from the Task 1 diagnosis, which had survived its task being stopped. Each restarts its own server whenever the other rebuilds `dist`, and they fight over port 6002. This is also the most likely way the API died overnight.
+  - Fixed: stopped my orphaned watcher (21332) and an orphaned test API from yesterday (13296). Only your session's watcher is left.
+  - Product note: jobs live in API memory, so a restart loses running jobs. The UI then shows the real error ("Can't reach the API…" or "AI job not found… start the generation again") instead of hanging. Persisting jobs is an open item for multi-instance deployments.
+- **Run 2 (03:31–03:40 IST), all three requirements, real Gemini:**
+  - **negative** ("Sign-in rejects an invalid password"): end to end.
+    - Scenarios generated (4, with the loader), one edited ("(reviewed)") and approved. Test cases generated (loader), one edited and approved.
+    - Script generated in 72 s by real Playwright MCP exploration of the-internet.herokuapp.com (loader "Exploring the app and writing the script…").
+    - The run **passed** in 52 s. The live preview streamed and the artifacts (screenshot, trace and video) were listed. The trace downloaded, and the video plays (0:16).
+    - Screenshots: `docs/screenshots/pipeline/negative-1-scenarios.png` … `negative-5-run-finished.png`.
+  - **multistep** (TodoMVC): end to end through script generation (90 s).
+    - I then broke the script on purpose: a new version with an impossible title assertion, saved through the editor.
+    - The run **failed** as intended. The live preview streamed the TodoMVC page (`multistep-4-run-live.png`), and the failure screenshot, final screenshot, trace and video were all produced.
+    - "Heal with AI" showed the "Diagnosing the failure…" loader, and a **healing proposal with a root cause** appeared after 93 s (`multistep-6-healing.png`).
+  - **form**: my driver tripped over leftover scenarios from run 1, which gave a strict-mode locator match, so this was not an app bug. It is being re-run with the fixed driver.
+- **Gap found and fixed: steps were not live.** The Steps panel showed one entry per pytest test, only when it finished, but the brief asks for steps to pass or fail live.
+  - The runner plugin now provides a `step` fixture: `with step("Open the sign-in page"):` emits a `step` event (passed or failed, with duration) the moment the block ends, and logs "Step: …" when it starts.
+  - The `playwright-python-script` skill now documents the fixture and requires each test-case step to be wrapped in a `step` block. Its example uses it, and the `test-healing` skill keeps the blocks. Both examples still validate against their schemas.
+  - The updated skills are saved as new versions in your dev database through the Skills API, so the running app uses them: playwright-python-script v2, test-healing v3. You can roll them back on the Skills page.
+  - The API runner fixtures use `step`. The real-runner API test now asserts the live step sequence (Open, then Add, passed; See, failed; plus the test-level result), and that every step of the healed rerun passes. 13 of 13 pass.
+- **Not a bug:** the browser console logs `401 /auth/refresh` once per fresh page load. That is the session-restore probe when there is no session, and the browser logs any non-2xx response.
+- **Run 3, form ("Sign in with valid credentials"), with the fixed driver:**
+  - Scenarios (6, loader shown), edit and approve, test cases (loader shown), edit and approve, then script generation (loader shown) all worked through the UI with real Gemini.
+  - At 03:59 the 6002 API refused connections mid-exploration: your session's `nest --watch` restarted the server, the in-memory job was lost, and the UI waited on a dead job.
+- **Isolating that:** I started a separate, non-watch API on port 6032 (same build, same dev database) and generated the script for the same requirement directly. It **succeeded in 48 s** (`test_sign_in_blank_password.py`) with no crash. So generation itself is stable.
+  - The outages line up with the watcher restarting while I was rebuilding the shared package and editing files during the drive. The watcher only watches `apps/api/src`, but `tsc --watch` also tracks the shared package's built `.d.ts` files.
+  - I could not confirm the exact trigger without your old session's console. Keeping jobs across restarts (database-backed jobs) would make this impossible to hit, and is the top open item.
+- Mocked CI e2e: the seeder now polls AI jobs (`runJob`) instead of expecting arrays. The specs are being re-run cleanly, after an earlier run collided with my API tests resetting the shared test database.
+
+### Follow-up fixes (04:30–05:00 IST)
+
+- **Script with no checks (Cricbuzz "Quick Access").** The exploration log showed three causes:
+  1. cricbuzz.com answered the test browser with **HTTP 403 Access Denied** (bot protection), so the AI never saw the real page.
+  2. **Our navigation guard was too strict.** cricbuzz.com redirects to www.cricbuzz.com, which was blocked as "outside the environment".
+  3. **No quality gate,** so a script with zero assertions was saved.
+  - Fixes:
+    - The planner and Playwright MCP `--allowed-origins` now allow the environment host and its `www`/apex twin (`environmentOrigins`).
+    - If every page the browser reached was an HTTP error (`blockedStatus`), generation and healing fail with a real message: "https://cricbuzz.com answered HTTP 403 to the test browser… the site may block automated browsers". No empty script is saved.
+    - Generated and healed code must contain at least one `expect(...)` assertion and use `with step(...)` blocks, as well as having no sleeps. Gemini retries with that feedback before the job fails.
+  - Unit tests cover the helpers.
+- **"Can't reach the API at http://localhost:6002".** Same root cause as Task 1: your old dev session's API watcher (started 23:02) restarted its server at about 04:27 IST, and on this loaded machine the new server took several minutes to open the port.
+  - Every API source edit or shared rebuild triggers that restart.
+  - Fix on your side: stop the old session, then run one `pnpm dev`.
+- **Loader regression caught by the CI suite.** After session restore, the fullscreen "Restoring your session…" overlay never faded out and covered the page. MUI `Fade` around a CSS-animated element did not finish its exit.
+  - Replaced it with an explicit fade-out: a keyframe, pointer events off, and unmount after `LOADER_FADE_DURATION_MS`. New component test: it fades out and unmounts when `active` turns false.
+- **`.playwright-mcp/` files.** These are Playwright MCP page snapshots and console logs, written to the API's working folder on every exploration.
+  - Standard: don't store them. They are disposable debug output that can contain page data, and the useful parts are already saved in each script version's exploration log.
+  - MCP now writes them to the OS temp folder (`--output-dir <tmp>/quality-intelligence-mcp`). `.playwright-mcp/` is gitignored, and the existing 28 files were deleted.
+- The e2e seeder polls AI jobs (`runJob`).

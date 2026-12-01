@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
 import Add from '@mui/icons-material/Add';
 import CloudDownloadOutlined from '@mui/icons-material/CloudDownloadOutlined';
 import { NAV_ACCENTS, NAV_LABELS } from '@quality-intelligence/shared/tokens';
@@ -15,6 +14,7 @@ import { SearchField } from '../components/search-field';
 import { AzureImportDialog } from '../components/requirements/azure-import-dialog';
 import { RequirementCard } from '../components/requirements/requirement-card';
 import { RequirementFormDialog } from '../components/requirements/requirement-form-dialog';
+import { QiLoader } from '../components/qi-loader';
 import { messages } from '../config/messages';
 import { listRequirements, requirementsQueryKey } from '../lib/requirements-api';
 import { useDebouncedValue } from '../lib/use-debounced-value';
@@ -78,7 +78,7 @@ export default function RequirementsPage() {
         />
       )}
 
-      {isPending && <CircularProgress />}
+      {isPending && <QiLoader />}
       {isError && (
         <LoadErrorAlert
           message={messages.requirements.loadError}

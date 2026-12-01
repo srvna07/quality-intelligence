@@ -2,6 +2,7 @@ import { WebSocket } from 'ws';
 import type { AddressInfo } from 'net';
 import {
   ACTIVE_RUN_STATUSES,
+  AI_MESSAGES,
   DASHBOARD_API_ROUTES,
   LIVE_RUNS_SOCKET_PATH,
   PROJECT_API_ROUTES,
@@ -11,12 +12,13 @@ import {
   TEST_SCRIPT_API_ROUTES,
   type RunStatus,
 } from '@quality-intelligence/shared/tokens';
-import type { RunEvent, TestRunDetail } from '@quality-intelligence/shared/types';
+import type { AiJob, RunEvent, TestRunDetail } from '@quality-intelligence/shared/types';
 import {
   bearer,
   closeTestContext,
   contextHeaders,
   createTestContext,
+  settleJob,
   type TestContext,
 } from '../helpers/app';
 import { startStaticSite, type StaticSite } from '../helpers/static-site';
@@ -47,6 +49,9 @@ describe('AI pipeline, scripts, runs and healing', () => {
     }
     throw new Error('Run did not finish in time');
   };
+
+  const settle = (response: { body: AiJob }) =>
+    settleJob(ctx, headers(ctx.tokens.tester), response);
 
   beforeAll(async () => {
     ctx = await createTestContext();
@@ -89,7 +94,8 @@ describe('AI pipeline, scripts, runs and healing', () => {
       .http()
       .post(TEST_DESIGN_API_ROUTES.analysis(requirementId))
       .set(headers(ctx.tokens.tester))
-      .expect(201);
+      .expect(202)
+      .then(settle);
     expect(analysis.body.content.functionalPoints.length).toBeGreaterThan(0);
   });
 
@@ -100,7 +106,8 @@ describe('AI pipeline, scripts, runs and healing', () => {
       .post(TEST_DESIGN_API_ROUTES.generateScenarios(requirementId))
       .set(headers(ctx.tokens.tester))
       .send({})
-      .expect(200);
+      .expect(202)
+      .then(settle);
     expect(ctx.gemini.calls).toEqual(['test scenario design']);
     expect(scenarios.body.length).toBe(4);
     expect(
@@ -131,7 +138,8 @@ describe('AI pipeline, scripts, runs and healing', () => {
       .post(TEST_DESIGN_API_ROUTES.generateScenarios(requirementId))
       .set(headers(ctx.tokens.tester))
       .send({ refreshAnalysis: true })
-      .expect(200);
+      .expect(202)
+      .then(settle);
     expect(ctx.gemini.calls).toEqual(['requirement analysis', 'test scenario design']);
     expect(regenerated.body.length).toBe(5);
     expect(
@@ -177,11 +185,16 @@ describe('AI pipeline, scripts, runs and healing', () => {
 
   it('surfaces AI failures without saving partial data', async () => {
     ctx.gemini.failNext = new Error('model timed out');
-    await ctx
+    const failed = await ctx
       .http()
       .post(TEST_DESIGN_API_ROUTES.generateTestCases(scenarioId))
       .set(headers(ctx.tokens.tester))
-      .expect(500);
+      .expect(202)
+      .then(settle);
+    expect(failed.job).toMatchObject({
+      status: 'failed',
+      error: { status: 502, message: AI_MESSAGES.failed },
+    });
     const cases = await ctx
       .http()
       .get(`${TEST_DESIGN_API_ROUTES.testCases}?scenarioId=${scenarioId}`)
@@ -195,7 +208,8 @@ describe('AI pipeline, scripts, runs and healing', () => {
       .http()
       .post(TEST_DESIGN_API_ROUTES.generateTestCases(scenarioId))
       .set(headers(ctx.tokens.tester))
-      .expect(200);
+      .expect(202)
+      .then(settle);
     expect(cases.body).toHaveLength(1);
     testCaseId = cases.body[0].id;
     expect(cases.body[0]).toMatchObject({ scenarioId, requirementId, status: 'draft' });
@@ -238,7 +252,8 @@ describe('AI pipeline, scripts, runs and healing', () => {
       .post(TEST_SCRIPT_API_ROUTES.generate)
       .set(headers(ctx.tokens.tester))
       .send({ testCaseId })
-      .expect(200);
+      .expect(202)
+      .then(settle);
     scriptId = script.body.id;
     expect(ctx.gemini.calls).toEqual(['planner turn', 'script generator']);
     expect(script.body).toMatchObject({
@@ -312,6 +327,12 @@ describe('AI pipeline, scripts, runs and healing', () => {
     const detail = await waitForRun(failedRunId);
     expect(detail.status).toBe('failed');
     expect(detail.failure?.message).toContain('Buy bread');
+    expect(detail.steps.map(({ title, status }) => [title, status])).toEqual([
+      ['Open the todo page', 'passed'],
+      ['Add Buy milk', 'passed'],
+      ['See the new todo in the list', 'failed'],
+      ['test_add_todo_item', 'failed'],
+    ]);
     expect(detail.artifacts.map((artifact) => artifact.name).sort()).toEqual([
       'failure.png',
       'final.png',
@@ -353,7 +374,8 @@ describe('AI pipeline, scripts, runs and healing', () => {
       .post(TEST_SCRIPT_API_ROUTES.heal(scriptId))
       .set(headers(ctx.tokens.tester))
       .send({ runId: failedRunId })
-      .expect(201);
+      .expect(202)
+      .then(settle);
     expect(proposal.body).toMatchObject({ status: 'pending', confidence: 'high', baseVersion: 2 });
     expect(proposal.body.proposedCode).toContain('Buy milk');
 
@@ -387,6 +409,7 @@ describe('AI pipeline, scripts, runs and healing', () => {
     const detail = await waitForRun(rerun.body.id);
     expect(detail.status).toBe('passed');
     expect(detail.scriptVersion).toBe(3);
+    expect(detail.steps.every((step) => step.status === 'passed')).toBe(true);
     await ctx
       .http()
       .post(TEST_SCRIPT_API_ROUTES.heal(scriptId))

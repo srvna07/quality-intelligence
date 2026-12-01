@@ -7,6 +7,7 @@ import { buildInputPrompt } from '../ai/skill-prompt.service';
 import { errorSummary } from '../common/utils/error-summary.util';
 import type { EnvironmentSecrets } from '../projects/projects.service';
 import { BrowserSession } from './browser-session';
+import { blockedStatus, environmentOrigins } from './environment-origins';
 import {
   EXPLORATION_SUMMARY_MAX_CHARS,
   NAVIGATE_TOOL,
@@ -26,12 +27,13 @@ export interface ExplorationRequest {
 export interface ExplorationResult {
   steps: ExplorationStep[];
   summary: string;
+  blockedStatus: number | null;
 }
 
 @Injectable()
 export class BrowserSessionFactory {
-  start(allowedOrigin: string): Promise<BrowserSession> {
-    return BrowserSession.start(allowedOrigin);
+  start(allowedOrigins: string[]): Promise<BrowserSession> {
+    return BrowserSession.start(allowedOrigins);
   }
 }
 
@@ -53,8 +55,8 @@ export class ScriptPlannerService {
     goal,
   }: ExplorationRequest): Promise<ExplorationResult> {
     this.gemini.assertConfigured();
-    const origin = new URL(environment.baseUrl).origin;
-    const session = await this.sessions.start(origin).catch((error: unknown) => {
+    const origins = environmentOrigins(environment.baseUrl);
+    const session = await this.sessions.start(origins).catch((error: unknown) => {
       this.logger.error(`${label}: browser session failed to start (${errorSummary(error)})`);
       throw new ServiceUnavailableException(SCRIPT_MESSAGES.browserUnavailable);
     });
@@ -94,7 +96,7 @@ export class ScriptPlannerService {
         }
         const responses = [];
         for (const call of turn.calls) {
-          const result = await this.execute(session, environment, origin, call.name, call.args);
+          const result = await this.execute(session, environment, origins, call.name, call.args);
           steps.push({
             tool: call.name,
             args: call.args,
@@ -111,17 +113,17 @@ export class ScriptPlannerService {
     } finally {
       await session.close().catch(() => undefined);
     }
-    return { steps, summary };
+    return { steps, summary, blockedStatus: blockedStatus(steps.map((step) => step.summary)) };
   }
 
   private async execute(
     session: BrowserSession,
     environment: EnvironmentSecrets,
-    origin: string,
+    origins: string[],
     name: string,
     args: Record<string, unknown>,
   ) {
-    if (name === NAVIGATE_TOOL && !this.isSameOrigin(args.url, environment.baseUrl, origin)) {
+    if (name === NAVIGATE_TOOL && !this.isAllowed(args.url, environment.baseUrl, origins)) {
       return { ok: false, text: NAVIGATION_BLOCKED_MESSAGE };
     }
     const result = await session
@@ -130,10 +132,10 @@ export class ScriptPlannerService {
     return { ok: result.ok, text: this.redact(result.text, environment) };
   }
 
-  private isSameOrigin(url: unknown, baseUrl: string, origin: string): boolean {
+  private isAllowed(url: unknown, baseUrl: string, origins: string[]): boolean {
     if (typeof url !== 'string') return false;
     try {
-      return new URL(url, baseUrl).origin === origin;
+      return origins.includes(new URL(url, baseUrl).origin);
     } catch {
       return false;
     }

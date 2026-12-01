@@ -124,18 +124,6 @@ export const stepNumberSx: SxProps<Theme> = {
   fontWeight: fontWeights.bold,
 };
 
-export const progressPanelSx: SxProps<Theme> = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 1.5,
-  mb: 3,
-  p: 2.5,
-  borderRadius: `${radii.lg}px`,
-  bgcolor: 'pastel.sky.light',
-  border: 1,
-  borderColor: 'pastel.sky.main',
-};
-
 export const stepEditorRowSx: SxProps<Theme> = {
   display: 'grid',
   gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr auto' },

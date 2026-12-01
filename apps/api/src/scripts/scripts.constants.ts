@@ -1,6 +1,7 @@
 export const MCP_CLIENT_NAME = 'quality-intelligence-planner';
 export const MCP_CLIENT_VERSION = '1.0.0';
 export const BROWSER_VIEWPORT = '1280x800';
+export const MCP_OUTPUT_DIR_NAME = 'quality-intelligence-mcp';
 
 export const PLANNER_TOOLS = [
   'browser_navigate',
@@ -24,8 +25,15 @@ export const TRACE_ACTION_LIMIT = 15;
 export const TRACE_FILE_SUFFIX = '.trace';
 export const NAVIGATION_BLOCKED_MESSAGE =
   'Navigation outside the selected environment is not allowed. Stay on the base URL origin.';
+export const WWW_PREFIX = 'www.';
+export const ALLOWED_ORIGIN_SEPARATOR = ';';
+export const PAGE_URL_MARKER = 'Page URL:';
+export const HTTP_STATUS_PATTERN = /HTTP status: (\d{3})/;
+export const HTTP_ERROR_MIN_STATUS = 400;
 
 export const SLEEP_PATTERN = /time\.sleep\s*\(|wait_for_timeout\s*\(/;
+export const ASSERTION_PATTERN = /\bexpect\(/;
+export const STEP_BLOCK_PATTERN = /\bwith step\(/;
 
 export const PLANNER_INSTRUCTIONS = `You are a QA engineer exploring a web application with a real browser to confirm exactly how to perform one test case.
 

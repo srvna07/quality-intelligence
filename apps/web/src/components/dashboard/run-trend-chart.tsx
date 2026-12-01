@@ -2,13 +2,8 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import type { RunTrendPoint } from '@quality-intelligence/shared/types';
 import { messages } from '../../config/messages';
-import {
-  chartBarSx,
-  chartLegendSx,
-  chartSx,
-  legendSwatchSx,
-  visuallyHiddenSx,
-} from './dashboard-styles';
+import { visuallyHiddenSx } from '../visually-hidden-styles';
+import { chartBarSx, chartLegendSx, chartSx, legendSwatchSx } from './dashboard-styles';
 
 const DATE_LABEL_LENGTH = 5;
 const DATE_LABEL_OFFSET = 5;
