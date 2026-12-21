@@ -16,3 +16,7 @@ process.env.RATE_LIMIT_MAX_REQUESTS = TEST_RATE_LIMIT;
 process.env.RUN_ARTIFACTS_DIR = resolve(TEST_ARTIFACTS_DIR);
 process.env.LLM_BASE_URL = TEST_LLM_BASE_URL;
 process.env.LOG_FORMAT = 'pretty';
+// Known prices so AI cost estimates can be checked: $0.50 in, $2.00 out per million tokens.
+process.env.LLM_PRICE_INPUT_PER_MTOK = '0.5';
+process.env.LLM_PRICE_OUTPUT_PER_MTOK = '2';
+process.env.AI_DATA_REDACTION = 'secrets';

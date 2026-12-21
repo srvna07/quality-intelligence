@@ -15,6 +15,10 @@ export const PROJECT_API_ROUTES = {
     `${PROJECTS_API_PATH}/${projectId}/${ENVIRONMENTS_PATH_SEGMENT}`,
   environment: (projectId: string, environmentId: string) =>
     `${PROJECTS_API_PATH}/${projectId}/${ENVIRONMENTS_PATH_SEGMENT}/${environmentId}`,
+  members: (projectId: string) => `${PROJECTS_API_PATH}/${projectId}/members`,
+  memberCandidates: (projectId: string) => `${PROJECTS_API_PATH}/${projectId}/members/candidates`,
+  member: (projectId: string, userId: string) =>
+    `${PROJECTS_API_PATH}/${projectId}/members/${userId}`,
 } as const;
 
 export const ENVIRONMENT_NAMES = ['dev', 'qa', 'uat', 'prod'] as const;
@@ -76,4 +80,9 @@ export const PROJECT_MESSAGES = {
   environmentNotFound: 'Environment not found',
   contextMissing: 'Select a project and environment first',
   contextInvalid: 'The selected project or environment no longer exists',
+  notMember: 'You are not a member of this project. Ask an admin or QA lead to add you.',
+  memberExists: 'This person is already a member of the project.',
+  memberNotFound: 'This person is not a member of the project.',
+  memberUserInvalid: 'That user does not exist or is deactivated.',
+  noProjects: 'You have not been added to any project yet. Ask an admin or QA lead to add you.',
 } as const;

@@ -87,6 +87,18 @@ describe('LlmService (LiteLLM gateway client)', () => {
     );
   });
 
+  it('counts retried attempts for the surrounding job', async () => {
+    create
+      .mockResolvedValueOnce(completion('{"answer":"wrong"}'))
+      .mockRejectedValueOnce(Object.assign(new Error('busy'), { status: 503 }))
+      .mockResolvedValueOnce(completion('{"answer":1}'));
+    const service = new LlmService();
+    const tracked = trackLlmUsage(() => service.generateJson(request));
+    await vi.runAllTimersAsync();
+    await expect(tracked.result).resolves.toEqual({ answer: 1 });
+    expect(tracked.usage).toMatchObject({ calls: 2, retries: 2 });
+  });
+
   it('records token usage for the surrounding job', async () => {
     create.mockResolvedValue(completion('{"answer":7}'));
     const service = new LlmService();
@@ -95,8 +107,9 @@ describe('LlmService (LiteLLM gateway client)', () => {
       await service.generateJson(request);
     });
     await tracked.result;
-    expect(tracked.usage).toEqual({
+    expect(tracked.usage).toMatchObject({
       calls: 2,
+      retries: 0,
       promptTokens: 24,
       completionTokens: 6,
       model: 'gemini/gemini-3.8-flash',

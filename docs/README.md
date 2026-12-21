@@ -2,6 +2,7 @@
 
 | Guide | What it covers |
 |---|---|
+| [Enterprise gap assessment and roadmap](enterprise-roadmap.md) | What was missing, what is done, and what comes next (P0 to P3) |
 | [Architecture](architecture.md) | Modules, data flow, AI layer, jobs, security controls |
 | [Configuration](configuration.md) | Every environment variable for the API, web app and gateway |
 | [AI gateway: Gemini and LiteLLM](ai-gateway.md) | How Gemini is wired in, model aliases, fallback, switching providers |

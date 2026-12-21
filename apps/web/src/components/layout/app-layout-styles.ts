@@ -1,4 +1,4 @@
-import { alpha } from '@mui/material/styles';
+import { alpha, lighten } from '@mui/material/styles';
 import type { SxProps, Theme } from '@mui/material/styles';
 import type { PastelKey } from '@quality-intelligence/shared/tokens';
 import { fontWeights, radii } from '@quality-intelligence/shared';
@@ -16,6 +16,14 @@ const GLASS_BLUR_PX = 16;
 const BOUNCE_EASING = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 
 const glassBackground = (theme: Theme) => alpha(theme.palette.background.paper, GLASS_OPACITY);
+
+const SIDEBAR_LIGHT_TINT = 0.86;
+const SIDEBAR_DARK_LIFT = 0.04;
+
+export const sidebarBackground = (theme: Theme) =>
+  theme.palette.mode === 'light'
+    ? lighten(theme.palette.primary.main, SIDEBAR_LIGHT_TINT)
+    : lighten(theme.palette.background.paper, SIDEBAR_DARK_LIFT);
 
 export const layoutRootSx: SxProps<Theme> = {
   display: 'flex',
@@ -83,8 +91,7 @@ export const sidebarSx = (collapsed: boolean): SxProps<Theme> => {
       width,
       boxSizing: 'border-box',
       overflowX: 'hidden',
-      bgcolor: glassBackground,
-      backdropFilter: `blur(${GLASS_BLUR_PX}px)`,
+      backgroundColor: sidebarBackground,
       borderRight: 1,
       borderColor: 'divider',
       transition: (theme: Theme) => theme.transitions.create('width'),

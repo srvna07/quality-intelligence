@@ -7,6 +7,7 @@ export const emptyUsage = (): LlmUsage => ({
   calls: 0,
   promptTokens: 0,
   completionTokens: 0,
+  retries: 0,
   model: null,
 });
 
@@ -27,4 +28,10 @@ export function recordLlmUsage(entry: {
   usage.promptTokens += entry.promptTokens ?? 0;
   usage.completionTokens += entry.completionTokens ?? 0;
   if (entry.model) usage.model = entry.model;
+}
+
+/** Counts a failed attempt that the client is about to retry. */
+export function recordLlmRetry(): void {
+  const usage = storage.getStore();
+  if (usage) usage.retries += 1;
 }

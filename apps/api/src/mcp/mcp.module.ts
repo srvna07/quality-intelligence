@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ProjectsModule } from '../projects/projects.module';
 import { DefectsModule } from '../defects/defects.module';
 import { InvestigationModule } from '../investigation/investigation.module';
 import { QualityModule } from '../quality/quality.module';
@@ -13,6 +14,7 @@ import { McpTokenGuard } from './mcp-token.guard';
   imports: [
     DefectsModule,
     InvestigationModule,
+    ProjectsModule,
     QualityModule,
     RateLimitModule,
     RequirementsModule,

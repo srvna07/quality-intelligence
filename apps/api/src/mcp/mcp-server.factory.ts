@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import type { UserProfile } from '@quality-intelligence/shared/types';
+import { ProjectAccessService } from '../projects/project-access.service';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
@@ -12,6 +14,7 @@ import { DefectsService } from '../defects/defects.service';
 import { InvestigationService } from '../investigation/investigation.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { InsightsService } from '../quality/insights.service';
+import { ReleaseReadinessService } from '../quality/release-readiness.service';
 import { TraceabilityService } from '../quality/traceability.service';
 import { RequirementsService } from '../requirements/requirements.service';
 import { RunsService } from '../runs/runs.service';
@@ -40,9 +43,13 @@ export class McpServerFactory {
     private readonly defects: DefectsService,
     private readonly runs: RunsService,
     private readonly investigations: InvestigationService,
+    private readonly access: ProjectAccessService,
+    private readonly readiness: ReleaseReadinessService,
   ) {}
 
-  create(): McpServer {
+  /** Builds a server for one token holder; every tool only sees that user's projects. */
+  create(user: UserProfile): McpServer {
+    const guard = async (id: string) => this.access.assertAccess(user, id);
     const server = new McpServer(
       { name: 'quality-intelligence', version: SERVER_VERSION },
       {
@@ -53,9 +60,11 @@ export class McpServerFactory {
     server.registerTool(
       'list_projects',
       { description: 'List projects with their environments.', inputSchema: {} },
-      async () =>
-        json(
+      async () => {
+        const ids = await this.access.accessibleProjectIds(user);
+        return json(
           await this.prisma.project.findMany({
+            where: ids === null ? undefined : { id: { in: ids } },
             select: {
               id: true,
               name: true,
@@ -64,7 +73,8 @@ export class McpServerFactory {
             },
             orderBy: { name: 'asc' },
           }),
-        ),
+        );
+      },
     );
 
     server.registerTool(
@@ -83,6 +93,7 @@ export class McpServerFactory {
         },
       },
       async (args) => {
+        await guard(args.projectId);
         const items = await this.requirements.list(args.projectId, {
           search: args.search,
           source: args.source,
@@ -110,7 +121,10 @@ export class McpServerFactory {
           'Requirement-to-test traceability: scenarios, test cases, scripts, last run status, open defects and coverage score per requirement.',
         inputSchema: { projectId },
       },
-      async (args) => json(await this.traceability.matrix(args.projectId)),
+      async (args) => {
+        await guard(args.projectId);
+        return json(await this.traceability.matrix(args.projectId));
+      },
     );
 
     server.registerTool(
@@ -120,7 +134,23 @@ export class McpServerFactory {
           'Quality score with its parts, untested requirements, flaky, failing and stale scripts, review backlog and the latest AI briefing.',
         inputSchema: { projectId },
       },
-      async (args) => json(await this.insights.get(args.projectId)),
+      async (args) => {
+        await guard(args.projectId);
+        return json(await this.insights.get(args.projectId));
+      },
+    );
+
+    server.registerTool(
+      'get_release_readiness',
+      {
+        description:
+          'Release readiness verdict (ready, at_risk, blocked) with each quality gate and a risk-ranked regression list. Useful as a CI or release gate.',
+        inputSchema: { projectId },
+      },
+      async (args) => {
+        await guard(args.projectId);
+        return json(await this.readiness.assess(args.projectId));
+      },
     );
 
     server.registerTool(
@@ -133,13 +163,15 @@ export class McpServerFactory {
           limit: z.number().int().positive().max(MAX_LIST).default(20),
         },
       },
-      async (args) =>
-        json(
+      async (args) => {
+        await guard(args.projectId);
+        return json(
           await this.runs.list(
             args.projectId,
             runListQuerySchema.parse({ status: args.status, pageSize: args.limit }),
           ),
-        ),
+        );
+      },
     );
 
     server.registerTool(
@@ -149,6 +181,7 @@ export class McpServerFactory {
         inputSchema: { projectId, runId: z.string().uuid() },
       },
       async (args) => {
+        await guard(args.projectId);
         const run = await this.runs.get(args.projectId, args.runId);
         const investigation = await this.investigations.latest(args.projectId, args.runId);
         return json({ ...run, logs: run.logs.slice(-4000), investigation });
@@ -162,7 +195,10 @@ export class McpServerFactory {
           'Defects in a project with their tracker links (GitHub issue or Azure DevOps bug).',
         inputSchema: { projectId, status: z.enum(DEFECT_STATUSES).optional() },
       },
-      async (args) => json(await this.defects.list(args.projectId, { status: args.status })),
+      async (args) => {
+        await guard(args.projectId);
+        return json(await this.defects.list(args.projectId, { status: args.status }));
+      },
     );
 
     return server;

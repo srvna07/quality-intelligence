@@ -1,5 +1,49 @@
 /** UI text for the quality intelligence, integration and administration screens. */
 export const qualityMessages = {
+  readiness: {
+    subtitle:
+      'Quality gates over coverage, runs, defects and reviews, and the requirements to regression-test first. Computed from your data, not generated.',
+    loadError: 'Release readiness could not be loaded.',
+    gatesTitle: 'Quality gates',
+    regressionTitle: 'Test these first',
+    regressionHelp:
+      'Requirements ranked by risk: priority, failing tests, open defects, coverage and AI risk assessment.',
+    risk: 'Risk',
+    notAutomated: 'Not automated',
+    automated: 'Automated',
+    generated: 'Calculated',
+    refresh: 'Recalculate',
+    noRequirements: 'Add requirements to see a regression list.',
+    gateStatus: { pass: 'Pass', warn: 'Warning', fail: 'Fail' },
+  },
+  approvals: {
+    subtitle:
+      'Everything that waits for a person before it takes effect: AI drafts, proposed script fixes and draft defects.',
+    loadError: 'The approval queue could not be loaded.',
+    emptyTitle: 'Nothing waiting',
+    empty: 'There is nothing to review right now.',
+    open: 'Review',
+    tableLabel: 'Items waiting for review',
+    columns: { kind: 'Type', item: 'Item', origin: 'Made by', created: 'Created' },
+    origins: { ai: 'AI agent', manual: 'Person' },
+    all: 'All',
+  },
+  members: {
+    title: (project: string) => `Members of ${project}`,
+    help: 'Only members can open this project and its data. Admins can open every project.',
+    addLabel: 'Add a person',
+    add: 'Add',
+    added: 'Added to the project.',
+    remove: 'Remove from project',
+    removed: 'Removed from the project.',
+    none: 'No members yet.',
+    loadError: 'Members could not be loaded.',
+    listLabel: 'Project members',
+    inactive: 'deactivated',
+    manage: 'Manage members',
+    noAccessTitle: 'No projects yet',
+    noAccess: 'You have not been added to a project yet. Ask an admin or QA lead to add you.',
+  },
   integrations: {
     subtitle:
       'Connect GitHub repositories and Azure DevOps projects, sync their work items and raise approved bugs back to them.',
@@ -164,6 +208,20 @@ export const qualityMessages = {
   },
   aiActivity: {
     subtitle: 'Every AI job in this project, the model it used and the tokens it spent.',
+    budgetTitle: 'Monthly AI budget',
+    budgetUsed: (used: string, limit: string) => `${used} of ${limit} tokens used this month`,
+    budgetUnlimited: (used: string) => `${used} tokens used this month, no limit set`,
+    budgetSourceDefault: 'Platform default',
+    budgetSourceProject: 'Set for this project',
+    budgetEdit: 'Change budget',
+    budgetDialog: 'Monthly token budget',
+    budgetField: 'Tokens per month',
+    budgetHelp:
+      'Leave empty to use the platform default. New AI work stops when the budget is used up.',
+    budgetSaved: 'Budget saved.',
+    cost: 'Estimated cost',
+    costUnknown: 'Set LLM_PRICE_INPUT_PER_MTOK and LLM_PRICE_OUTPUT_PER_MTOK to estimate cost.',
+    retries: 'Retries',
     loadError: 'AI activity could not be loaded.',
     emptyTitle: 'No AI jobs yet',
     tableLabel: 'AI jobs',

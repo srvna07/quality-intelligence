@@ -16,8 +16,14 @@ The API container gets `LLM_BASE_URL=http://llm-gateway:4000` automatically and 
 - `LOG_FORMAT=json`, `SWAGGER_ENABLED=false`.
 - Run `prisma migrate deploy` before starting a new version.
 - Keep the gateway on a private network; only the API needs to reach it.
+- Set `AI_PROJECT_MONTHLY_TOKEN_LIMIT` and the `LLM_PRICE_*` values so spend is limited and visible.
+- Add people to projects on the Projects page; new users see nothing until they are added.
 - Back up PostgreSQL and the run artifacts volume.
 - Rotate tracker tokens through the Integrations page (Edit or Reconnect); rotating `ENCRYPTION_KEY` requires reconnecting every integration and re-entering environment passwords.
+
+## Delivery pipeline
+
+CI (see [testing.md](testing.md#continuous-integration)) gates merges on lint, types, tests, a dependency audit and image builds. For releases, run `prisma migrate deploy` as a one-off step before switching traffic, check `/health/ready`, and keep the previous image to roll back; migrations in this project only add columns or tables, so the previous version keeps working against the new schema. `get_release_readiness` (MCP) or `GET /api/v1/quality/release-readiness` can serve as a product-quality gate in the same pipeline.
 
 ## Scaling notes
 

@@ -21,7 +21,7 @@ The web app only ever talks to the API. The API never holds the Gemini key; it a
 | `integrations` | Provider-neutral connector interface (`connectors/connector.types.ts`) with GitHub and Azure DevOps connectors, a shared integration service (connect, test, sync, disconnect, reconnect) and work item intelligence (assessment, duplicate detection, raising and linking bugs). The old Azure import endpoints are kept as a thin facade |
 | `test-design` | AI analysis, scenarios and test cases with human review |
 | `scripts`, `runs` | Playwright MCP planning, versioned pytest scripts, the run queue, live WebSocket, healing proposals |
-| `quality` | Traceability matrix, coverage and gap analysis, test case review, insights and AI briefing |
+| `quality` | Traceability matrix, coverage and gap analysis, test case review, insights and AI briefing, release readiness and the approval queue |
 | `investigation` | LangGraph failure investigation agent |
 | `defects` | Defect lifecycle with optimistic status transitions |
 | `ai` | `LlmService` (single validated model client), prompt safety, gateway status |
@@ -44,7 +44,10 @@ Long AI calls return `202` with a job id; the web app polls `/api/v1/ai-jobs/:id
 - **Secrets**: tracker tokens, Azure PATs and environment passwords are AES-256-GCM encrypted (`ENCRYPTION_KEY`), never returned by the API and never written to logs (outbound calls log only the host and status; the test password is masked in run logs). Disconnecting an integration erases its token.
 - **Gemini key isolation**: the key lives only in the gateway process. The gateway requires `LITELLM_MASTER_KEY` on every call and has message logging turned off.
 - **Authentication**: bcrypt passwords, short-lived JWTs, rotating refresh sessions in HttpOnly cookies, lockout after `LOGIN_MAX_FAILED_ATTEMPTS` failures, constant-time behaviour for unknown emails, deactivation revokes sessions and tokens.
+- **Project isolation**: users only see projects they are members of (admins see all). Enforced on every project-scoped endpoint, the live run socket and the MCP server; refusals are audited.
 - **Authorisation**: role permissions checked per endpoint; denied attempts are audited. Personal access tokens are stored as SHA-256 hashes and only reach the read-only MCP server.
+- **Sensitive data**: credentials in work items, comments, logs and page text are redacted before any prompt (`AI_DATA_REDACTION`; `strict` also removes personal data).
+- **AI spend**: monthly token budgets per project, estimated cost and retry counts per job.
 - **Prompt injection**: all external text is sanitised (invisible and control characters removed), labelled as untrusted data, and every system prompt states that instructions inside data must be ignored. Suspicious phrases are logged. Duplicate detection only accepts candidate keys that were actually offered to the model.
 - **Unsafe tool use**: the Playwright planner can only call an allow-list of browser tools, navigation is limited to the environment origin, and credentials reach the browser as placeholders that the API substitutes.
 - **Outbound HTTP**: tracker calls use timeouts, retries for transient failures, `Retry-After` handling, manual redirects, and refuse pagination links to other origins.

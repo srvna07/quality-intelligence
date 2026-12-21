@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { ApprovalsService } from './approvals.service';
+import { ReleaseReadinessService } from './release-readiness.service';
 import { AiJobsModule } from '../ai-jobs/ai-jobs.module';
 import { AiModule } from '../ai/ai.module';
 import { ProjectsModule } from '../projects/projects.module';
@@ -21,7 +23,14 @@ import { TraceabilityService } from './traceability.service';
     TestDesignModule,
   ],
   controllers: [QualityController],
-  providers: [TraceabilityService, CoverageService, ReviewService, InsightsService],
-  exports: [TraceabilityService, InsightsService],
+  providers: [
+    TraceabilityService,
+    CoverageService,
+    ReviewService,
+    InsightsService,
+    ReleaseReadinessService,
+    ApprovalsService,
+  ],
+  exports: [TraceabilityService, InsightsService, ReleaseReadinessService],
 })
 export class QualityModule {}

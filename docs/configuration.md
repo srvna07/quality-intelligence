@@ -50,6 +50,9 @@ The API validates every value at startup and refuses to start with a list of wha
 | `LLM_REQUEST_TIMEOUT_MS` | 120000 | Per model call |
 | `LLM_STATUS_TIMEOUT_MS` | 5000 | For the gateway status check |
 | `AI_JOB_CONCURRENCY` | 4 | AI jobs per API process |
+| `AI_DATA_REDACTION` | `secrets` | `secrets` removes credentials (keys, tokens, passwords) from model input; `strict` also removes emails, card numbers and phone numbers; `off` disables it |
+| `AI_PROJECT_MONTHLY_TOKEN_LIMIT` | 0 | Default monthly token budget per project; 0 means no limit. Leads and admins can set a project's own budget on the AI Activity page |
+| `LLM_PRICE_INPUT_PER_MTOK`, `LLM_PRICE_OUTPUT_PER_MTOK` | 0 | US dollars per million input and output tokens for your model, used to estimate cost. 0 means cost is not shown |
 
 ### Integrations and MCP
 

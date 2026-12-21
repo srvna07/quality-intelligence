@@ -1,6 +1,7 @@
-import { PROJECT_CONTEXT_HEADERS } from '@quality-intelligence/shared/tokens';
+import { PROJECT_CONTEXT_HEADERS, PROJECT_MESSAGES } from '@quality-intelligence/shared/tokens';
 import { store } from '../store';
 import { clearAuth, setAuth } from '../store/slices/auth-slice';
+import { clearProjectContext } from '../store/slices/project-context-slice';
 import { ApiError, HTTP_STATUS, fetchJson, withAuth, withHeaders } from './api-client';
 import { refreshSession } from './auth-api';
 
@@ -29,6 +30,10 @@ export async function authFetch<T>(
   try {
     return await send(endpoint, withAuth(contextOptions, store.getState().auth.token));
   } catch (error) {
+    // Removed from the selected project: forget it, so the app asks to choose another one.
+    if (error instanceof ApiError && error.message === PROJECT_MESSAGES.notMember) {
+      store.dispatch(clearProjectContext());
+    }
     if (!(error instanceof ApiError) || error.status !== HTTP_STATUS.UNAUTHORIZED) throw error;
   }
 

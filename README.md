@@ -15,7 +15,9 @@ AI runs on Google Gemini through a LiteLLM gateway. A Gemini API key is all you 
 | Failures | A LangGraph agent gathers evidence, classifies the failure, separates flaky runs from real defects, proposes a script fix or drafts a defect. |
 | Defects | Approval workflow, AI duplicate detection against the tracker and local defects, one-click bug creation in GitHub or Azure DevOps with steps, expected and actual results, severity, priority and a link to the source requirement. |
 | Insights | Quality score (coverage, pass rate, stability, review health), flaky, failing and stale scripts, and an AI briefing. |
-| Platform | Roles, user administration, login lockout, audit trail, AI job history with token use, personal access tokens and a read-only MCP server for MCP clients. |
+| Release readiness | Deterministic go or no-go gates, a ready, at risk or blocked verdict, and a risk-ranked regression list. |
+| Approvals | One queue for everything AI agents produced that waits for a person. |
+| Platform | Project membership and isolation, roles, user administration, login lockout, audit trail, AI job history with tokens, cost and retries, monthly AI budgets, secret redaction before AI calls, personal access tokens and a read-only MCP server. |
 
 ## How it fits together
 
@@ -29,7 +31,7 @@ AI runs on Google Gemini through a LiteLLM gateway. A Gemini API key is all you 
 | `packages/shared` | Zod schemas, tokens (routes, messages, roles) and the theme used by the API and web app. |
 | `skills/` | SKILL.md prompts seeded into the database. Edit them in the app; every edit is a new version. |
 
-More detail is in [docs/](docs/README.md): architecture, configuration, the AI gateway, integrations, AI agents, the API, the MCP server, database, testing, deployment and troubleshooting.
+The [enterprise gap assessment and roadmap](docs/enterprise-roadmap.md) lists what is done and what comes next. More detail is in [docs/](docs/README.md): architecture, configuration, the AI gateway, integrations, AI agents, the API, the MCP server, database, testing, deployment and troubleshooting.
 
 ## Requirements
 
@@ -60,7 +62,7 @@ pnpm dev                                                # API on 6002, web app o
 
 Without Docker for the gateway, run `pnpm llm:install` once and `pnpm llm:start` in its own terminal.
 
-Sign in with the seed user, choose or create a project and environment, then connect GitHub or Azure DevOps on the Integrations page.
+Sign in with the seed user, choose or create a project and environment, add your team to it (Manage members), then connect GitHub or Azure DevOps on the Integrations page.
 
 ### Browsers and the Python runner
 
@@ -87,8 +89,8 @@ Set `RUN_SEED=true` for the first start to seed the database inside the containe
 
 | Action | Admin | QA lead | Tester |
 |---|---|---|---|
-| Manage users, delete projects and environments, read the audit log | ✓ | | |
-| Manage projects, environments and integrations | ✓ | ✓ | |
+| Manage users, open every project, delete projects and environments, read the audit log | ✓ | | |
+| Manage projects, environments, members, integrations and AI budgets | ✓ | ✓ | |
 | Edit, activate, deactivate and roll back skills | ✓ | ✓ | |
 | Approve scenarios, test cases, healing fixes and defects; raise bugs in trackers | ✓ | ✓ | |
 | Read everything, write requirements, run AI analysis, generate, edit and run tests, log defects | ✓ | ✓ | ✓ |

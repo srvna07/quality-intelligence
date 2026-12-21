@@ -15,11 +15,12 @@ MCP clients such as Claude Desktop or an IDE agent can read projects, requiremen
 | `list_requirements` | `projectId`, optional `search`, `source` | Requirements |
 | `get_traceability` | `projectId` | Traceability matrix |
 | `get_quality_insights` | `projectId` | Quality score and lists |
+| `get_release_readiness` | `projectId` | Verdict, gates and risk-ranked regression list; usable as a release gate in CI |
 | `list_test_runs` | `projectId`, optional `status`, `limit` | Recent runs |
 | `get_test_run` | `projectId`, `runId` | Run with steps, failure and latest investigation |
 | `list_defects` | `projectId`, optional `status` | Defects |
 
-All tools are read-only; nothing an MCP client sends can change data.
+All tools are read-only; nothing an MCP client sends can change data. A token only sees the projects its user is a member of (admins see all).
 
 Example client configuration (a client that supports remote HTTP servers):
 

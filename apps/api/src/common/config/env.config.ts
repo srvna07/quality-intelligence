@@ -42,7 +42,7 @@ const envSchema = z
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive(),
     REFRESH_COOKIE_SECURE: booleanString,
     REFRESH_COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']),
-    SWAGGER_ENABLED: booleanString.default('false'),
+    SWAGGER_ENABLED: booleanString.default(false),
     LOG_FORMAT: z.enum(['json', 'pretty']).default('pretty'),
     RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive(),
     ENCRYPTION_KEY: encryptionKey,
@@ -57,9 +57,16 @@ const envSchema = z
     LLM_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(120000),
     LLM_STATUS_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
     AI_JOB_CONCURRENCY: z.coerce.number().int().positive().default(4),
+    /** secrets: remove credentials from model input; strict: also emails, card and phone numbers. */
+    AI_DATA_REDACTION: z.enum(['off', 'secrets', 'strict']).default('secrets'),
+    /** Monthly AI token budget per project; 0 means no limit. Projects can override it. */
+    AI_PROJECT_MONTHLY_TOKEN_LIMIT: z.coerce.number().int().nonnegative().default(0),
+    /** USD per million input and output tokens, for cost estimates; 0 means unknown. */
+    LLM_PRICE_INPUT_PER_MTOK: z.coerce.number().nonnegative().default(0),
+    LLM_PRICE_OUTPUT_PER_MTOK: z.coerce.number().nonnegative().default(0),
     LOGIN_MAX_FAILED_ATTEMPTS: z.coerce.number().int().positive().default(5),
     LOGIN_LOCKOUT_MINUTES: z.coerce.number().int().positive().default(15),
-    MCP_SERVER_ENABLED: booleanString.default('true'),
+    MCP_SERVER_ENABLED: booleanString.default(true),
     GITHUB_API_URL: z.string().url().default('https://api.github.com'),
     PLAYWRIGHT_BROWSERS_PATH: absolutePath,
     RUN_ARTIFACTS_DIR: absolutePath,

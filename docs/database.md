@@ -15,6 +15,7 @@ pnpm --filter @quality-intelligence/api db:seed           # admin user and skill
 
 | Area | Tables |
 |---|---|
+| Access | `project_members` (who can open which project) |
 | Accounts | `users` (with `failed_login_count`, `locked_until`, `last_login_at`), refresh sessions, `api_tokens` |
 | Projects | projects, environments (encrypted test passwords) |
 | Requirements | `requirements` with `source`, `integration_id`, `external_id`, `work_item_type`, `external_state`, `external_updated_at`, `comments` and `relations` (JSON); unique per project, integration and external id |
@@ -32,4 +33,6 @@ pnpm --filter @quality-intelligence/api db:seed           # admin user and skill
 | `20261221000000_quality_intelligence` | Login lockout fields, API tokens, durable AI jobs, coverage reports, test case reviews, failure analyses, defects, insight reports |
 | `20261221010000_integrations` | Integrations, GitHub as a requirement source, work item fields on requirements, tracker fields on defects, work item assessments. **Data migration**: each row of the old `azure_devops_connections` table becomes an Azure DevOps integration with the same id and its encrypted PAT unchanged; Azure requirements are linked to it; then the old table is dropped |
 
-Both migrations only add columns with defaults or nullable columns, so they apply to a populated database without downtime for reads. Back up before running them in production, as with any migration.
+| `20261221020000_enterprise_controls` | `project_members` (project isolation), per-project AI token budget, AI job retries and estimated cost. **Data migration**: every existing non-admin user becomes a member of every existing project, so nobody loses access on upgrade |
+
+These migrations only add columns with defaults or nullable columns, so they apply to a populated database without downtime for reads. Back up before running them in production, as with any migration.

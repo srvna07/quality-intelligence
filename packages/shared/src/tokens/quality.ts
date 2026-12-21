@@ -5,6 +5,8 @@ export const TRACEABILITY_ROUTE = '/traceability';
 export const INSIGHTS_ROUTE = '/insights';
 export const DEFECTS_ROUTE = '/defects';
 export const AI_ACTIVITY_ROUTE = '/ai-activity';
+export const RELEASE_READINESS_ROUTE = '/release-readiness';
+export const APPROVALS_ROUTE = '/approvals';
 
 export const QUALITY_CONTROLLER_PATH = 'quality';
 const QUALITY_API_PATH = `${API_BASE_PATH}/${QUALITY_CONTROLLER_PATH}`;
@@ -17,7 +19,40 @@ export const QUALITY_API_ROUTES = {
   review: (testCaseId: string) => `${QUALITY_API_PATH}/test-cases/${testCaseId}/review`,
   insights: `${QUALITY_API_PATH}/insights`,
   insightsSummary: `${QUALITY_API_PATH}/insights/summary`,
+  releaseReadiness: `${QUALITY_API_PATH}/release-readiness`,
+  approvals: `${QUALITY_API_PATH}/approvals`,
 } as const;
+
+export const READINESS_VERDICTS = ['ready', 'at_risk', 'blocked'] as const;
+export type ReadinessVerdict = (typeof READINESS_VERDICTS)[number];
+
+export const READINESS_VERDICT_LABELS: Record<ReadinessVerdict, string> = {
+  ready: 'Ready to release',
+  at_risk: 'Release at risk',
+  blocked: 'Release blocked',
+};
+
+export const GATE_STATUSES = ['pass', 'warn', 'fail'] as const;
+export type GateStatus = (typeof GATE_STATUSES)[number];
+
+/** Thresholds for the release readiness gates. */
+export const READINESS_THRESHOLDS = {
+  passRatePass: 95,
+  passRateWarn: 80,
+  coveragePass: 80,
+  coverageWarn: 50,
+  regressionListSize: 15,
+} as const;
+
+export const APPROVAL_KINDS = ['scenario', 'test_case', 'script_fix', 'defect'] as const;
+export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
+
+export const APPROVAL_KIND_LABELS: Record<ApprovalKind, string> = {
+  scenario: 'Test scenario',
+  test_case: 'Test case',
+  script_fix: 'Script fix',
+  defect: 'Defect',
+};
 
 export const FAILURE_ANALYSIS_CONTROLLER_PATH = 'failure-analyses';
 export const FAILURE_ANALYSIS_API_ROUTES = {

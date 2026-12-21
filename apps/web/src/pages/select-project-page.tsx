@@ -13,12 +13,14 @@ import { AppTopBar } from '../components/layout/app-top-bar';
 import { PlayfulBackground } from '../components/playful-background';
 import { DeleteTargetDialog, type DeleteTarget } from '../components/projects/delete-target-dialog';
 import { EnvironmentFormDialog } from '../components/projects/environment-form-dialog';
+import { MembersDialog } from '../components/projects/members-dialog';
 import { ProjectCard } from '../components/projects/project-card';
 import { ProjectFormDialog } from '../components/projects/project-form-dialog';
 import type { RedirectState } from '../components/protected-route';
 import { LoadErrorAlert } from '../components/load-error-alert';
 import { QiLoader } from '../components/qi-loader';
 import { messages } from '../config/messages';
+import { qualityMessages } from '../config/quality-messages';
 import { listProjects, projectsQueryKey } from '../lib/projects-api';
 import { useAppDispatch, useAppSelector, useAuthUser } from '../store';
 import { selectProjectContext } from '../store/slices/project-context-slice';
@@ -50,6 +52,7 @@ export default function SelectProjectPage() {
   const [projectDialog, setProjectDialog] = useState<ProjectDialogState | null>(null);
   const [environmentDialog, setEnvironmentDialog] = useState<EnvironmentDialogState | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [membersProject, setMembersProject] = useState<Project | null>(null);
   const {
     data: projects,
     isPending,
@@ -104,8 +107,8 @@ export default function SelectProjectPage() {
         )}
         {projects?.length === 0 && (
           <EmptyStateCard
-            title={messages.projects.emptyTitle}
-            message={messages.projects.emptyMessage}
+            title={canManage ? messages.projects.emptyTitle : qualityMessages.members.noAccessTitle}
+            message={canManage ? messages.projects.emptyMessage : qualityMessages.members.noAccess}
             accent={PASTEL_KEYS[0]}
           />
         )}
@@ -122,6 +125,7 @@ export default function SelectProjectPage() {
                 onAddEnvironment={() => setEnvironmentDialog({ project, environment: null })}
                 onEditEnvironment={(environment) => setEnvironmentDialog({ project, environment })}
                 onDelete={() => setDeleteTarget({ kind: 'project', project })}
+                onManageMembers={() => setMembersProject(project)}
                 canManage={canManage}
                 canDelete={canDelete}
                 onDeleteEnvironment={(environment) =>
@@ -140,6 +144,7 @@ export default function SelectProjectPage() {
         onSaved={() => setProjectDialog(null)}
       />
       <DeleteTargetDialog target={deleteTarget} onClose={() => setDeleteTarget(null)} />
+      <MembersDialog project={membersProject} onClose={() => setMembersProject(null)} />
       {environmentDialog && (
         <EnvironmentFormDialog
           open

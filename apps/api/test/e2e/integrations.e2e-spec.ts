@@ -9,6 +9,7 @@ import type { AiJob } from '@quality-intelligence/shared/types';
 import {
   bearer,
   closeTestContext,
+  addProjectMembers,
   contextHeaders,
   createTestContext,
   settleJob,
@@ -234,6 +235,7 @@ describe('integrations: GitHub and Azure DevOps connectors on one engine', () =>
       .set(bearer(ctx.tokens.admin))
       .send({ name: 'Shop', environments: [{ name: 'qa', baseUrl: 'https://shop.example.com' }] })
       .expect(201);
+    await addProjectMembers(ctx, project.body.id);
     headers = (token) => contextHeaders(token, project.body.id, project.body.environments[0].id);
     trackers = fakeTrackers();
     fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(trackers.handler);

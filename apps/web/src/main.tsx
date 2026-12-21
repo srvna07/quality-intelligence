@@ -11,29 +11,26 @@ import App from './App';
 import { ToastProvider } from './components/toast-provider';
 import { queryClient } from './lib/query-client';
 import { ColorModeProvider } from './theme/color-mode';
-import { DATA_ROUTER_FUTURE, PROVIDER_FUTURE } from './config/router';
 import { CATCH_ALL_PATH } from './config/routes';
 
-const router = createBrowserRouter(
-  [
-    {
-      path: CATCH_ALL_PATH,
-      element: (
-        <ToastProvider>
-          <App />
-        </ToastProvider>
-      ),
-    },
-  ],
-  { future: DATA_ROUTER_FUTURE },
-);
+// React Router 7 has the former v7_* future behaviours on by default.
+const router = createBrowserRouter([
+  {
+    path: CATCH_ALL_PATH,
+    element: (
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    ),
+  },
+]);
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ColorModeProvider>
       <Provider store={store}>
         <QueryClientProvider client={queryClient}>
-          <RouterProvider router={router} future={PROVIDER_FUTURE} />
+          <RouterProvider router={router} />
         </QueryClientProvider>
       </Provider>
     </ColorModeProvider>

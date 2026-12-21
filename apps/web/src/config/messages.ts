@@ -59,6 +59,8 @@ export const messages = {
     skills: 'Skills that guide each AI step will appear here.',
     auditLog: 'Every change made in this project will appear here.',
     insights: 'Quality score, risks and an AI briefing for this project.',
+    releaseReadiness: 'Whether this project is ready to release, and what to test first.',
+    approvals: 'Drafts, script fixes and defects waiting for review.',
     traceability: 'How each requirement is covered by scenarios, test cases, scripts and runs.',
     defects: 'Defects found by the failure investigation agent or raised by your team.',
     integrations: 'Connect GitHub repositories and Azure DevOps projects.',

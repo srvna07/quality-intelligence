@@ -4,6 +4,7 @@ export const AI_JOBS_CONTROLLER_PATH = 'ai-jobs';
 export const AI_JOB_API_ROUTES = {
   list: `${API_BASE_PATH}/${AI_JOBS_CONTROLLER_PATH}`,
   detail: (jobId: string) => `${API_BASE_PATH}/${AI_JOBS_CONTROLLER_PATH}/${jobId}`,
+  budget: `${API_BASE_PATH}/${AI_JOBS_CONTROLLER_PATH}/budget`,
 } as const;
 
 export const AI_CONTROLLER_PATH = 'ai';
@@ -51,4 +52,6 @@ export const AI_JOB_MESSAGES = {
   notFound: 'AI job not found. It may have expired; start the generation again.',
   interrupted: 'The server restarted while this AI job was running. Start it again.',
   queueFull: 'Too many AI jobs are running. Try again in a minute.',
+  budgetExceeded: (limit: number) =>
+    `This project has used its AI budget of ${limit.toLocaleString('en-US')} tokens for this month. An admin or QA lead can raise it on the AI Activity page.`,
 } as const;

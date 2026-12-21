@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider, useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import TextField from '@mui/material/TextField';
@@ -40,7 +40,10 @@ export function ProjectFormDialog({ open, project, onClose, onSaved }: ProjectFo
   const queryClient = useQueryClient();
   const isCreate = project === null;
   const form = useForm<ProjectCreateInput>({
-    resolver: zodResolver(isCreate ? projectCreateSchema : projectInputSchema),
+    // Editing validates only the project fields; the environments array is create-only.
+    resolver: (isCreate
+      ? zodResolver(projectCreateSchema)
+      : zodResolver(projectInputSchema)) as Resolver<ProjectCreateInput>,
   });
   const {
     register,

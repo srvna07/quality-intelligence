@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
   AI_MESSAGES,
   SKILL_SLUGS,
@@ -7,7 +7,10 @@ import {
 } from '@quality-intelligence/shared/tokens';
 import { AI_OUTPUT_SCHEMAS } from '@quality-intelligence/shared/types';
 import { SkillsService } from '../skills/skills.service';
+import { getConfig } from '../common/config/env.config';
 import { UNTRUSTED_INPUT_POLICY, sanitizeUntrusted } from './prompt-safety';
+
+const logger = new Logger('PromptSafety');
 
 const SECTION_SEPARATOR = '\n\n---\n\n';
 const OUTPUT_INSTRUCTION =
@@ -20,9 +23,20 @@ export interface SkillPrompt<K extends AiOutputSchemaName> {
   schema: (typeof AI_OUTPUT_SCHEMAS)[K];
 }
 
-/** Serialises untrusted input as JSON after removing hidden characters. */
-export const buildInputPrompt = (input: Record<string, unknown>) =>
-  `${INPUT_HEADING}\n${JSON.stringify(sanitizeUntrusted(input), null, 2)}`;
+/**
+ * Serialises untrusted input as JSON after removing hidden characters and redacting
+ * credentials (and personal data in strict mode, see AI_DATA_REDACTION).
+ */
+export const buildInputPrompt = (input: Record<string, unknown>) => {
+  const counter = { redactions: 0 };
+  const clean = sanitizeUntrusted(input, getConfig().AI_DATA_REDACTION, counter);
+  if (counter.redactions > 0) {
+    logger.warn(
+      `Redacted ${counter.redactions} sensitive value(s) before sending input to the model`,
+    );
+  }
+  return `${INPUT_HEADING}\n${JSON.stringify(clean, null, 2)}`;
+};
 
 @Injectable()
 export class SkillPromptService {

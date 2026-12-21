@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+  PYTHON_VERSION: '3.12'
+
+jobs:
+  quality:
+    name: Lint, types, format, web tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:shared
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm format:check
+      - run: pnpm --filter @quality-intelligence/web test
+      - run: pnpm build
+
+  api-tests:
+    name: API unit and end-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: qi
+          POSTGRES_PASSWORD: qi_ci_password
+          POSTGRES_DB: quality_intelligence_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U qi -d quality_intelligence_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Throwaway values for the CI database only; no real secrets are used or needed.
+      DATABASE_URL: postgresql://qi:qi_ci_password@localhost:5432/quality_intelligence_test?schema=public
+      TEST_DATABASE_URL: postgresql://qi:qi_ci_password@localhost:5432/quality_intelligence_test?schema=public
+      PORT: '6002'
+      CORS_ORIGIN: http://localhost:6001
+      JWT_SECRET: ci-only-jwt-secret-that-is-long-enough-1234567890
+      JWT_EXPIRES_IN: 15m
+      JWT_ISSUER: quality-intelligence-api
+      REFRESH_TOKEN_TTL_DAYS: '30'
+      REFRESH_COOKIE_SECURE: 'false'
+      REFRESH_COOKIE_SAME_SITE: lax
+      RATE_LIMIT_MAX_REQUESTS: '100000'
+      ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      SKILLS_DIR: ../../skills
+      PLAYWRIGHT_BROWSERS_PATH: ../../.playwright-browsers
+      RUN_ARTIFACTS_DIR: ../../storage/runs
+      RUNNER_DIR: ../runner
+      RUNNER_PYTHON: ../runner/.venv/bin/python
+      RUNNER_MAX_CONCURRENCY: '2'
+      RUN_TIMEOUT_SECONDS: '120'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:shared
+      - name: Install the Python runner and Chromium
+        working-directory: apps/runner
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt
+          PLAYWRIGHT_BROWSERS_PATH=../../.playwright-browsers .venv/bin/python -m playwright install --with-deps chromium
+      - name: Install Chromium for the Playwright MCP planner
+        working-directory: apps/api
+        run: |
+          CORE_DIR="$(dirname "$(node -p "require.resolve('playwright-core/package.json', { paths: [require.resolve('@playwright/mcp/package.json')] })")")"
+          PLAYWRIGHT_BROWSERS_PATH=../../.playwright-browsers node "$CORE_DIR/cli.js" install chromium
+      - name: Apply migrations
+        working-directory: apps/api
+        run: pnpm exec prisma migrate deploy
+      - name: Run tests
+        run: pnpm --filter @quality-intelligence/api test
+
+  security:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Fail on high or critical advisories in production dependencies
+        run: pnpm audit --prod --audit-level high
+
+  containers:
+    name: Container images build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build -f apps/api/Dockerfile -t quality-intelligence-api:ci .
+      - name: Build web image
+        run: docker build -f apps/web/Dockerfile --build-arg VITE_API_URL=http://localhost:6002 --build-arg WEB_PORT=6001 -t quality-intelligence-web:ci .
+      - name: Build LLM gateway image
+        run: docker build -f apps/llm-gateway/Dockerfile -t quality-intelligence-llm-gateway:ci .

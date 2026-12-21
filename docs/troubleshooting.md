@@ -18,3 +18,7 @@
 | Account locked | Wait `LOGIN_LOCKOUT_MINUTES`, or an admin resets the password on the Users page |
 | `/health/ready` reports browsers error | Install Chromium for the runner (see README) |
 | API refuses to start | Read the list of invalid settings it prints; compare with `.env.example` |
+| "You are not a member of this project" | An admin or QA lead adds you on the Projects page (Manage members) |
+| A user sees no projects after signing in | New users only see projects they are added to |
+| AI requests return 429 with "AI budget" | The project used its monthly token budget; a lead or admin can raise it on the AI Activity page |
+| Model output shows `[REDACTED_TOKEN]` | A credential was found in the input and removed before the AI call, as intended |

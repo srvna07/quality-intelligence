@@ -13,7 +13,7 @@ export const proposalStatusSchema = z.enum(PROPOSAL_STATUSES);
 
 export const explorationStepSchema = z.object({
   tool: z.string(),
-  args: z.record(z.unknown()),
+  args: z.record(z.string(), z.unknown()),
   ok: z.boolean(),
   summary: z.string(),
 });
