@@ -8,7 +8,7 @@ export default defineConfig({
   },
   format: ['cjs', 'esm'],
   dts: true,
-  clean: true,
+  clean: false,
   splitting: true,
   treeshake: true,
   external: ['react', '@mui/material', '@emotion/react', '@emotion/styled', 'zod'],
