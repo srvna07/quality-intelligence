@@ -17,6 +17,12 @@ const BOUNCE_EASING = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 
 const glassBackground = (theme: Theme) => alpha(theme.palette.background.paper, GLASS_OPACITY);
 
+const SIDEBAR_TINT_OPACITY = 0.1;
+const sidebarTint = (theme: Theme) => {
+  const tint = alpha(theme.palette.primary.main, SIDEBAR_TINT_OPACITY);
+  return `linear-gradient(${tint}, ${tint})`;
+};
+
 export const layoutRootSx: SxProps<Theme> = {
   display: 'flex',
   minHeight: '100vh',
@@ -83,8 +89,8 @@ export const sidebarSx = (collapsed: boolean): SxProps<Theme> => {
       width,
       boxSizing: 'border-box',
       overflowX: 'hidden',
-      bgcolor: glassBackground,
-      backdropFilter: `blur(${GLASS_BLUR_PX}px)`,
+      bgcolor: 'background.paper',
+      backgroundImage: sidebarTint,
       borderRight: 1,
       borderColor: 'divider',
       transition: (theme: Theme) => theme.transitions.create('width'),
