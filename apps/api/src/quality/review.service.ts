@@ -54,31 +54,35 @@ export class ReviewService {
         where: { id: testCase.scenarioId, projectId },
         include: { requirement: { select: { title: true, acceptanceCriteria: true } } },
       });
-      const prompt = await this.prompts.load(SKILL_SLUGS.testCaseReview, 'testCaseReview');
+      const stepInput = {
+        testCase: {
+          title: testCase.title,
+          objective: testCase.objective,
+          preconditions: testCase.preconditions,
+          steps: testCase.steps.map((step, index) => ({ number: index + 1, ...step })),
+          testData: testCase.testData,
+          priority: testCase.priority,
+          tags: testCase.tags,
+        },
+        scenario: {
+          title: scenario.title,
+          description: scenario.description,
+          type: scenario.type,
+          coveredCriteria: scenario.coveredCriteria,
+        },
+        requirement: {
+          title: scenario.requirement.title,
+          acceptanceCriteria: splitCriteria(scenario.requirement.acceptanceCriteria),
+        },
+      };
+      const prompt = await this.prompts.load(SKILL_SLUGS.testCaseReview, 'testCaseReview', {
+        projectId,
+        input: stepInput,
+      });
       const output = await this.llm.generateJson({
         label: 'test case review',
         system: prompt.system,
-        prompt: buildInputPrompt({
-          testCase: {
-            title: testCase.title,
-            objective: testCase.objective,
-            preconditions: testCase.preconditions,
-            steps: testCase.steps.map((step, index) => ({ number: index + 1, ...step })),
-            testData: testCase.testData,
-            priority: testCase.priority,
-            tags: testCase.tags,
-          },
-          scenario: {
-            title: scenario.title,
-            description: scenario.description,
-            type: scenario.type,
-            coveredCriteria: scenario.coveredCriteria,
-          },
-          requirement: {
-            title: scenario.requirement.title,
-            acceptanceCriteria: splitCriteria(scenario.requirement.acceptanceCriteria),
-          },
-        }),
+        prompt: buildInputPrompt(stepInput),
         schema: prompt.schema,
       });
       const row = await this.prisma.testCaseReview.create({

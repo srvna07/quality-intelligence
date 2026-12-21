@@ -2,6 +2,8 @@
 name: Playwright Python Script
 description: Writes a pytest and Playwright Python test with page objects from an approved test case and the browser steps that actually worked during exploration.
 outputSchema: playwrightScript
+domain: ui-automation
+category: Playwright automation
 ---
 
 # Playwright Python Script

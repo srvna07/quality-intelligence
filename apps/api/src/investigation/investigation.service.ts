@@ -94,7 +94,7 @@ export class InvestigationService {
     return this.lock.run(`investigate:${runId}`, async () => {
       await this.assertInvestigable(projectId, runId);
       const userId = currentUserId();
-      const graph = buildInvestigationGraph(this.tools(userId));
+      const graph = buildInvestigationGraph(this.tools(userId, projectId));
       const state = await graph.invoke({ input: { projectId, runId, allowHealing } });
       const triage = state.triage;
       const evidence = state.evidence;
@@ -121,15 +121,19 @@ export class InvestigationService {
     });
   }
 
-  private tools(userId: string | null): InvestigationTools {
+  private tools(userId: string | null, projectId: string): InvestigationTools {
     return {
       gatherEvidence: (input) => this.gatherEvidence(input),
       triage: async (evidence) => {
-        const prompt = await this.prompts.load(SKILL_SLUGS.failureTriage, 'failureTriage');
+        const stepInput = { ...evidence };
+        const prompt = await this.prompts.load(SKILL_SLUGS.failureTriage, 'failureTriage', {
+          projectId,
+          input: stepInput,
+        });
         return this.llm.generateJson({
           label: 'failure triage',
           system: prompt.system,
-          prompt: buildInputPrompt({ ...evidence }),
+          prompt: buildInputPrompt(stepInput),
           schema: prompt.schema,
         });
       },
@@ -139,19 +143,23 @@ export class InvestigationService {
         return { proposalId: proposal.id };
       },
       draftDefect: async (input, evidence, triage) => {
-        const prompt = await this.prompts.load(SKILL_SLUGS.defectReport, 'defectReport');
+        const stepInput = {
+          requirement: evidence.requirement,
+          testCase: evidence.testCase,
+          failure: evidence.failure,
+          errorMessage: evidence.errorMessage,
+          steps: evidence.steps,
+          triage,
+          environmentBaseUrl: evidence.environmentBaseUrl,
+        };
+        const prompt = await this.prompts.load(SKILL_SLUGS.defectReport, 'defectReport', {
+          projectId: input.projectId,
+          input: stepInput,
+        });
         const report = await this.llm.generateJson({
           label: 'defect report',
           system: prompt.system,
-          prompt: buildInputPrompt({
-            requirement: evidence.requirement,
-            testCase: evidence.testCase,
-            failure: evidence.failure,
-            errorMessage: evidence.errorMessage,
-            steps: evidence.steps,
-            triage,
-            environmentBaseUrl: evidence.environmentBaseUrl,
-          }),
+          prompt: buildInputPrompt(stepInput),
           schema: prompt.schema,
         });
         const defect = await this.defects.createDraft(input.projectId, {

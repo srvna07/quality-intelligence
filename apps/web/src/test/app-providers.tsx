@@ -11,7 +11,7 @@ import { withProviders } from './render';
 export const TEST_PROJECT_ID = '00000000-0000-4000-8000-0000000000aa';
 
 /** Renders a page with the Redux store, a fresh query client and a signed-in user. */
-export function renderPage(ui: ReactElement, role: UserRole = 'admin') {
+export function renderPage(ui: ReactElement, role: UserRole = 'admin', initialPath = '/') {
   store.dispatch(clearAuth());
   store.dispatch(
     setAuth({
@@ -36,7 +36,9 @@ export function renderPage(ui: ReactElement, role: UserRole = 'admin') {
   });
   return render(
     <Provider store={store}>
-      <QueryClientProvider client={queryClient}>{withProviders(ui)}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        {withProviders(ui, initialPath)}
+      </QueryClientProvider>
     </Provider>,
   );
 }

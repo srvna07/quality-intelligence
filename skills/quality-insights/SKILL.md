@@ -2,6 +2,8 @@
 name: Quality Insights
 description: Turns a project's quality metrics into a short assessment with the main risks and prioritised recommendations for the QA lead.
 outputSchema: qualityInsights
+domain: defect-release
+category: Quality metrics
 ---
 
 # Quality Insights

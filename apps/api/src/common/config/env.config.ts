@@ -67,6 +67,23 @@ const envSchema = z
     LOGIN_MAX_FAILED_ATTEMPTS: z.coerce.number().int().positive().default(5),
     LOGIN_LOCKOUT_MINUTES: z.coerce.number().int().positive().default(15),
     MCP_SERVER_ENABLED: booleanString.default(true),
+    /** Security testing tools stay unauthorised unless enabled with an explicit host allow-list. */
+    SECURITY_TESTING_ENABLED: booleanString.default(false),
+    SECURITY_TESTING_ALLOWED_HOSTS: z
+      .string()
+      .default('')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((host) => host.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ZAP_API_URL: z
+      .string()
+      .trim()
+      .optional()
+      .transform((value) => value || undefined)
+      .pipe(z.string().url().optional()),
     GITHUB_API_URL: z.string().url().default('https://api.github.com'),
     PLAYWRIGHT_BROWSERS_PATH: absolutePath,
     RUN_ARTIFACTS_DIR: absolutePath,

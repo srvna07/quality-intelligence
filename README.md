@@ -17,6 +17,7 @@ AI runs on Google Gemini through a LiteLLM gateway. A Gemini API key is all you 
 | Insights | Quality score (coverage, pass rate, stability, review health), flaky, failing and stale scripts, and an AI briefing. |
 | Release readiness | Deterministic go or no-go gates, a ready, at risk or blocked verdict, and a risk-ranked regression list. |
 | Approvals | One queue for everything AI agents produced that waits for a person. |
+| Skills Engine | 69 testing knowledge skills across 12 domains (requirements, test design, functional, API, UI automation, performance, security, accessibility, mobile, data, AI testing, defects and release). Every AI step picks the skills that fit its input, sees which tools are available, and records what it used. Versioned, reviewed, scored and searchable; custom and project skills; import and export. See [docs/skills-engine.md](docs/skills-engine.md). |
 | Platform | Project membership and isolation, roles, user administration, login lockout, audit trail, AI job history with tokens, cost and retries, monthly AI budgets, secret redaction before AI calls, personal access tokens and a read-only MCP server. |
 
 ## How it fits together
@@ -29,7 +30,7 @@ AI runs on Google Gemini through a LiteLLM gateway. A Gemini API key is all you 
 | `apps/runner` | Python worker (pytest + Playwright). The API starts one isolated process per run. |
 | `apps/e2e` | Playwright browser journeys with axe-core accessibility checks. |
 | `packages/shared` | Zod schemas, tokens (routes, messages, roles) and the theme used by the API and web app. |
-| `skills/` | SKILL.md prompts seeded into the database. Edit them in the app; every edit is a new version. |
+| `skills/` | The skills library: 12 workflow skills, 69 knowledge skills and the shared QA standards, seeded into the database. Edit them in the app; every edit is a new version. |
 
 The [enterprise gap assessment and roadmap](docs/enterprise-roadmap.md) lists what is done and what comes next. More detail is in [docs/](docs/README.md): architecture, configuration, the AI gateway, integrations, AI agents, the API, the MCP server, database, testing, deployment and troubleshooting.
 
@@ -91,7 +92,8 @@ Set `RUN_SEED=true` for the first start to seed the database inside the containe
 |---|---|---|---|
 | Manage users, open every project, delete projects and environments, read the audit log | ✓ | | |
 | Manage projects, environments, members, integrations and AI budgets | ✓ | ✓ | |
-| Edit, activate, deactivate and roll back skills | ✓ | ✓ | |
+| Create project skills; edit shared skills (non-admin edits and imports wait for review); activate skills | ✓ | ✓ | |
+| Approve skill versions, switch off platform skills | ✓ | | |
 | Approve scenarios, test cases, healing fixes and defects; raise bugs in trackers | ✓ | ✓ | |
 | Read everything, write requirements, run AI analysis, generate, edit and run tests, log defects | ✓ | ✓ | ✓ |
 

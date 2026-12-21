@@ -2,6 +2,8 @@
 name: Test Healing
 description: Diagnoses a failed Playwright Python test from its trace and a fresh exploration, then proposes a corrected script for human approval.
 outputSchema: testHealing
+domain: ui-automation
+category: Automated test healing
 ---
 
 # Test Healing

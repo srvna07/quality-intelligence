@@ -250,7 +250,9 @@ describe('users, account tokens and the MCP server', () => {
         'list_defects',
         'list_projects',
         'list_requirements',
+        'list_skills',
         'list_test_runs',
+        'recommend_skills',
       ]);
     });
 
@@ -275,6 +277,26 @@ describe('users, account tokens and the MCP server', () => {
         arguments: { projectId: 'not-a-uuid' },
       }).expect(200);
       expect(invalid.body.result?.isError ?? invalid.body.error).toBeTruthy();
+
+      const recommended = await mcp(token, 'tools/call', {
+        name: 'recommend_skills',
+        arguments: {
+          projectId,
+          stage: 'test-case-generation',
+          text: 'Quantity must be between 1 and 10.',
+        },
+      }).expect(200);
+      const route = JSON.parse(recommended.body.result.content[0].text);
+      expect(route.selected.map((skill: { slug: string }) => skill.slug)).toContain(
+        'boundary-value-analysis',
+      );
+      const skills = await mcp(token, 'tools/call', {
+        name: 'list_skills',
+        arguments: { projectId, domain: 'security' },
+      }).expect(200);
+      const security = JSON.parse(skills.body.result.content[0].text);
+      expect(security.length).toBeGreaterThan(5);
+      expect(security.every((skill: { domain: string }) => skill.domain === 'security')).toBe(true);
     });
 
     it('stops working once the token is revoked', async () => {

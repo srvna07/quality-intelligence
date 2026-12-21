@@ -2,6 +2,8 @@
 name: Duplicate Detection
 description: Compares a new defect with existing bugs from GitHub, Azure DevOps and the platform, and says which ones report the same problem.
 outputSchema: duplicateDetection
+domain: defect-release
+category: Duplicate defect detection
 ---
 
 # Duplicate Detection

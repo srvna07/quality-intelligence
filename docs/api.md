@@ -50,4 +50,8 @@ Slow AI calls return `202 { jobId }`. When the project's monthly token budget is
 
 `GET /requirements` also accepts `source`, `integrationId` and `workItemType` filters.
 
-The existing endpoints (projects, environments, requirements, skills, test design, scripts, runs, audit, dashboard, Azure DevOps import) are unchanged.
+The existing endpoints (projects, environments, requirements, test design, scripts, runs, audit, dashboard, Azure DevOps import) are unchanged.
+
+### Skills
+
+The Skills API adds a dashboard, tool registry, routing preview, library evaluation, custom and imported skills, review (approve or reject), usage and quality per skill, and export. Non-admin edits to shared skills now wait for an admin's review, and only admins can switch off a platform skill. The full list is in [skills-engine.md](skills-engine.md#api).

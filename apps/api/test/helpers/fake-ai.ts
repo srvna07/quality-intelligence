@@ -33,7 +33,7 @@ export const readFixture = (name: string): unknown =>
  */
 export class FakeLlmService {
   readonly calls: string[] = [];
-  readonly prompts: { label: string; prompt: string }[] = [];
+  readonly prompts: { label: string; prompt: string; system: string }[] = [];
   failNext: Error | null = null;
   /** Replies to use instead of the recorded fixture, by call label. */
   readonly overrides = new Map<string, unknown>();
@@ -59,9 +59,9 @@ export class FakeLlmService {
     return ['qi-default', 'qi-fallback'];
   }
 
-  async generateJson<T>({ label, prompt, schema }: JsonGenerationRequest<T>): Promise<T> {
+  async generateJson<T>({ label, prompt, system, schema }: JsonGenerationRequest<T>): Promise<T> {
     this.calls.push(label);
-    this.prompts.push({ label, prompt });
+    this.prompts.push({ label, prompt, system });
     recordLlmUsage({ promptTokens: 100, completionTokens: 50, model: 'fake/gemini' });
     await this.think();
     if (prompt.includes(AI_FAILURE_MARKER)) throw new BadGatewayException(AI_MESSAGES.failed);

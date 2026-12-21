@@ -2,6 +2,8 @@
 name: Requirement Analysis
 description: Breaks a user story into actors, functional points, rules, data, risks and open questions before any test design starts.
 outputSchema: requirementAnalysis
+domain: requirements
+category: Requirement analysis
 ---
 
 # Requirement Analysis

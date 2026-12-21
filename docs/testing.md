@@ -2,7 +2,7 @@
 
 | Layer | Where | Run |
 |---|---|---|
-| Unit | `apps/api/src/**/*.spec.ts` (LLM client, prompt safety, connectors helpers, quality maths, graph routing) | `pnpm --filter @quality-intelligence/api test` |
+| Unit | `apps/api/src/**/*.spec.ts` (LLM client, prompt safety, connectors helpers, quality maths, graph routing, skill routing, skill content scanning, and the whole shipped skills library: sections, quality 80+, dependencies, and every routing sample) | `pnpm --filter @quality-intelligence/api test` |
 | API integration and e2e | `apps/api/test/e2e/*.e2e-spec.ts`, real NestJS app, real PostgreSQL (`TEST_DATABASE_URL`), real Python runner | same |
 | Web components and pages | `apps/web/src/**/*.test.tsx` with Testing Library | `pnpm --filter @quality-intelligence/web test` |
 | Browser journeys and accessibility | `apps/e2e/tests` (Playwright + axe-core WCAG 2.1 AA) | `pnpm test:e2e` |
@@ -24,7 +24,7 @@ The e2e suite refuses to run unless the database name ends in `_test`, and empti
 
 ## Security tests
 
-Covered in the e2e suites: project isolation (members, non-members, leads, MCP tokens), AI budgets and cost, secret redaction in prompts, release readiness gates, role checks and audited denials, login lockout and audit entries without passwords, tokens never returned by integration endpoints, encrypted storage, MCP token rejection (missing, revoked, expired, deactivated user), read-only MCP tools, planner tool allow-list, and prompt-injection sanitising.
+Covered in the e2e suites: Skills Engine governance (review before non-admin and imported changes go live, project skills stay in their project, hostile skill content refused, routed skills recorded per AI job), project isolation (members, non-members, leads, MCP tokens), AI budgets and cost, secret redaction in prompts, release readiness gates, role checks and audited denials, login lockout and audit entries without passwords, tokens never returned by integration endpoints, encrypted storage, MCP token rejection (missing, revoked, expired, deactivated user), read-only MCP tools, planner tool allow-list, and prompt-injection sanitising.
 
 ## Known environment limits
 

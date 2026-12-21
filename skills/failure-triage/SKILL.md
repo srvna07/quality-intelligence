@@ -2,6 +2,8 @@
 name: Failure Triage
 description: Classifies a failed automated test run as a product defect, a script issue, an environment issue, a test data issue or a flaky test, with the evidence for that decision.
 outputSchema: failureTriage
+domain: defect-release
+category: Failure investigation
 ---
 
 # Failure Triage

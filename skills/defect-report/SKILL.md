@@ -2,6 +2,8 @@
 name: Defect Report
 description: Writes a clear, reproducible defect report from a failed run that was triaged as a product defect.
 outputSchema: defectReport
+domain: defect-release
+category: Bug reporting
 ---
 
 # Defect Report

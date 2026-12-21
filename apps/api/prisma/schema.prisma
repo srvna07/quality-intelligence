@@ -21,9 +21,11 @@ model User {
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  refreshTokens  RefreshToken[]
-  apiTokens      ApiToken[]
-  projectMembers ProjectMember[]
+  refreshTokens         RefreshToken[]
+  apiTokens             ApiToken[]
+  projectMembers        ProjectMember[]
+  skillVersionsAuthored SkillVersion[]  @relation("SkillVersionAuthor")
+  skillVersionsReviewed SkillVersion[]  @relation("SkillVersionReviewer")
 
   @@map("users")
 }
@@ -58,6 +60,8 @@ model Project {
   defects         Defect[]
   insightReports  InsightReport[]
   members         ProjectMember[]
+  skills          Skill[]
+  skillExecutions SkillExecution[]
 
   /// Monthly AI token budget for this project; null uses AI_PROJECT_MONTHLY_TOKEN_LIMIT.
   aiMonthlyTokenLimit Int? @map("ai_monthly_token_limit")
@@ -207,40 +211,100 @@ model Requirement {
 
 enum SkillKind {
   skill
+  knowledge
   standard
 }
 
+enum SkillScope {
+  shared
+  project
+}
+
+enum SkillVersionStatus {
+  approved
+  pending_review
+  rejected
+}
+
+enum SkillExecutionStatus {
+  loaded
+  succeeded
+  failed
+}
+
+enum SkillExecutionRole {
+  primary
+  supporting
+}
+
 model Skill {
-  id              String    @id @default(uuid()) @map("id")
-  slug            String    @unique @map("slug")
-  kind            SkillKind @default(skill) @map("kind")
-  name            String    @map("name")
-  description     String    @map("description")
-  isActive        Boolean   @default(true) @map("is_active")
-  activeVersionId String?   @unique @map("active_version_id")
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
+  id              String     @id @default(uuid()) @map("id")
+  slug            String     @unique @map("slug")
+  kind            SkillKind  @default(skill) @map("kind")
+  name            String     @map("name")
+  description     String     @map("description")
+  isActive        Boolean    @default(true) @map("is_active")
+  activeVersionId String?    @unique @map("active_version_id")
+  scope           SkillScope @default(shared) @map("scope")
+  projectId       String?    @map("project_id")
+  isProtected     Boolean    @default(false) @map("is_protected")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
 
-  versions      SkillVersion[] @relation("SkillVersions")
-  activeVersion SkillVersion?  @relation("ActiveSkillVersion", fields: [activeVersionId], references: [id])
+  versions      SkillVersion[]   @relation("SkillVersions")
+  activeVersion SkillVersion?    @relation("ActiveSkillVersion", fields: [activeVersionId], references: [id])
+  project       Project?         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  executions    SkillExecution[]
 
+  @@index([projectId])
   @@map("skills")
 }
 
 model SkillVersion {
-  id           String   @id @default(uuid()) @map("id")
-  skillId      String   @map("skill_id")
-  version      Int      @map("version")
-  content      String   @map("content")
-  outputSchema String?  @map("output_schema")
-  changeNote   String?  @map("change_note")
-  createdAt    DateTime @default(now()) @map("created_at")
+  id           String             @id @default(uuid()) @map("id")
+  skillId      String             @map("skill_id")
+  version      Int                @map("version")
+  content      String             @map("content")
+  outputSchema String?            @map("output_schema")
+  changeNote   String?            @map("change_note")
+  status       SkillVersionStatus @default(approved) @map("status")
+  createdById  String?            @map("created_by_id")
+  reviewedById String?            @map("reviewed_by_id")
+  reviewedAt   DateTime?          @map("reviewed_at")
+  reviewNote   String?            @map("review_note")
+  createdAt    DateTime           @default(now()) @map("created_at")
 
-  skill     Skill  @relation("SkillVersions", fields: [skillId], references: [id], onDelete: Cascade)
-  activeFor Skill? @relation("ActiveSkillVersion")
+  skill      Skill            @relation("SkillVersions", fields: [skillId], references: [id], onDelete: Cascade)
+  activeFor  Skill?           @relation("ActiveSkillVersion")
+  createdBy  User?            @relation("SkillVersionAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  reviewedBy User?            @relation("SkillVersionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  executions SkillExecution[]
 
   @@unique([skillId, version])
   @@map("skill_versions")
+}
+
+model SkillExecution {
+  id        String               @id @default(uuid()) @map("id")
+  skillId   String               @map("skill_id")
+  versionId String?              @map("version_id")
+  stage     String               @map("stage")
+  role      SkillExecutionRole   @map("role")
+  status    SkillExecutionStatus @default(loaded) @map("status")
+  score     Float?               @map("score")
+  reasons   Json                 @default("[]") @map("reasons")
+  aiJobId   String?              @map("ai_job_id")
+  projectId String?              @map("project_id")
+  createdAt DateTime             @default(now()) @map("created_at")
+
+  skill   Skill         @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  version SkillVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  aiJob   AiJob?        @relation(fields: [aiJobId], references: [id], onDelete: SetNull)
+  project Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([skillId, createdAt])
+  @@index([aiJobId])
+  @@map("skill_executions")
 }
 
 enum ReviewStatus {
@@ -521,6 +585,8 @@ model AiJob {
   finishedAt       DateTime?   @map("finished_at")
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  skillExecutions SkillExecution[]
 
   @@index([projectId, createdAt])
   @@index([status])

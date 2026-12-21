@@ -8,6 +8,9 @@ import {
   DEFECT_STATUSES,
   REQUIREMENT_SOURCES,
   RUN_STATUSES,
+  SKILL_DOMAINS,
+  SKILL_ROUTING,
+  SKILL_STAGES,
 } from '@quality-intelligence/shared/tokens';
 import { runListQuerySchema } from '@quality-intelligence/shared/types';
 import { DefectsService } from '../defects/defects.service';
@@ -18,6 +21,7 @@ import { ReleaseReadinessService } from '../quality/release-readiness.service';
 import { TraceabilityService } from '../quality/traceability.service';
 import { RequirementsService } from '../requirements/requirements.service';
 import { RunsService } from '../runs/runs.service';
+import { SkillsService } from '../skills/skills.service';
 
 const SERVER_VERSION = '1.0.0';
 const MAX_LIST = 100;
@@ -45,6 +49,7 @@ export class McpServerFactory {
     private readonly investigations: InvestigationService,
     private readonly access: ProjectAccessService,
     private readonly readiness: ReleaseReadinessService,
+    private readonly skills: SkillsService,
   ) {}
 
   /** Builds a server for one token holder; every tool only sees that user's projects. */
@@ -53,7 +58,7 @@ export class McpServerFactory {
     const server = new McpServer(
       { name: 'quality-intelligence', version: SERVER_VERSION },
       {
-        instructions: `${BRAND_NAME} exposes software quality data: requirements and work items synced from GitHub and Azure DevOps, requirement-to-test traceability, quality insights, test runs with AI failure investigations, and defects. All tools are read-only. Start with list_projects.`,
+        instructions: `${BRAND_NAME} exposes software quality data: requirements and work items synced from GitHub and Azure DevOps, requirement-to-test traceability, quality insights, test runs with AI failure investigations, defects, and the testing skills library with skill recommendations. All tools are read-only. Start with list_projects.`,
       },
     );
 
@@ -150,6 +155,55 @@ export class McpServerFactory {
       async (args) => {
         await guard(args.projectId);
         return json(await this.readiness.assess(args.projectId));
+      },
+    );
+
+    server.registerTool(
+      'list_skills',
+      {
+        description:
+          'Testing skills in the library (shared, plus the project’s own), with domain, the workflow steps that use them, tools and quality score.',
+        inputSchema: { projectId, domain: z.enum(SKILL_DOMAINS).optional() },
+      },
+      async (args) => {
+        await guard(args.projectId);
+        const skills = await this.skills.list({ user, projectId: args.projectId });
+        return json(
+          skills
+            .filter((skill) => skill.isActive && (!args.domain || skill.domain === args.domain))
+            .map(({ slug, name, kind, domain, description, stages, tools, qualityScore }) => ({
+              slug,
+              name,
+              kind,
+              domain,
+              description,
+              stages,
+              tools,
+              qualityScore,
+            })),
+        );
+      },
+    );
+
+    server.registerTool(
+      'recommend_skills',
+      {
+        description:
+          'Which testing skills Quality Intelligence would apply to a requirement or other input at a given workflow step, with the reasons and tool availability.',
+        inputSchema: {
+          projectId,
+          stage: z.enum(SKILL_STAGES),
+          text: z.string().trim().min(1).max(SKILL_ROUTING.previewTextMaxLength),
+        },
+      },
+      async (args) => {
+        await guard(args.projectId);
+        return json(
+          await this.skills.route(
+            { user, projectId: args.projectId },
+            { stage: args.stage, text: args.text },
+          ),
+        );
       },
     );
 

@@ -2,6 +2,8 @@
 name: Test Case Review
 description: Reviews one test case against the house standards, scores it and lists concrete issues and fixes before it is approved or automated.
 outputSchema: testCaseReview
+domain: test-design
+category: Test case review
 ---
 
 # Test Case Review

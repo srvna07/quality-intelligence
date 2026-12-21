@@ -65,14 +65,18 @@ export class TestDesignService {
       const requirement = await this.requirements.get(projectId, requirementId);
       const existing = refreshAnalysis ? null : await this.latestAnalysis(projectId, requirementId);
       const analysis = existing ?? (await this.runAnalysis(projectId, requirementId));
-      const prompt = await this.prompts.load(SKILL_SLUGS.testScenarioDesign, 'testScenarios');
+      const stepInput = {
+        requirement: this.describeRequirement(requirement),
+        analysis: analysis.content,
+      };
+      const prompt = await this.prompts.load(SKILL_SLUGS.testScenarioDesign, 'testScenarios', {
+        projectId,
+        input: stepInput,
+      });
       const output = await this.llm.generateJson({
         label: 'test scenario design',
         system: prompt.system,
-        prompt: buildInputPrompt({
-          requirement: this.describeRequirement(requirement),
-          analysis: analysis.content,
-        }),
+        prompt: buildInputPrompt(stepInput),
         schema: prompt.schema,
       });
 
@@ -101,22 +105,26 @@ export class TestDesignService {
       }
       const requirement = await this.requirements.get(projectId, scenario.requirementId);
       const analysis = await this.latestAnalysis(projectId, scenario.requirementId);
-      const prompt = await this.prompts.load(SKILL_SLUGS.testCaseGeneration, 'testCases');
+      const stepInput = {
+        requirement: this.describeRequirement(requirement),
+        analysis: analysis?.content ?? null,
+        scenario: {
+          title: scenario.title,
+          description: scenario.description,
+          type: scenario.type,
+          priority: scenario.priority,
+          preconditions: scenario.preconditions,
+          coveredCriteria: scenario.coveredCriteria,
+        },
+      };
+      const prompt = await this.prompts.load(SKILL_SLUGS.testCaseGeneration, 'testCases', {
+        projectId,
+        input: stepInput,
+      });
       const output = await this.llm.generateJson({
         label: 'test case generation',
         system: prompt.system,
-        prompt: buildInputPrompt({
-          requirement: this.describeRequirement(requirement),
-          analysis: analysis?.content ?? null,
-          scenario: {
-            title: scenario.title,
-            description: scenario.description,
-            type: scenario.type,
-            priority: scenario.priority,
-            preconditions: scenario.preconditions,
-            coveredCriteria: scenario.coveredCriteria,
-          },
-        }),
+        prompt: buildInputPrompt(stepInput),
         schema: prompt.schema,
       });
 
@@ -231,11 +239,15 @@ export class TestDesignService {
     requirementId: string,
   ): Promise<RequirementAnalysis> {
     const requirement = await this.requirements.get(projectId, requirementId);
-    const prompt = await this.prompts.load(SKILL_SLUGS.requirementAnalysis, 'requirementAnalysis');
+    const stepInput = { requirement: this.describeRequirement(requirement) };
+    const prompt = await this.prompts.load(SKILL_SLUGS.requirementAnalysis, 'requirementAnalysis', {
+      projectId,
+      input: stepInput,
+    });
     const content = await this.llm.generateJson({
       label: 'requirement analysis',
       system: prompt.system,
-      prompt: buildInputPrompt({ requirement: this.describeRequirement(requirement) }),
+      prompt: buildInputPrompt(stepInput),
       schema: prompt.schema,
     });
     const row = await this.prisma.requirementAnalysis.create({

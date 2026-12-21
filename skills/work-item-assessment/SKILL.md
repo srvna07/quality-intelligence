@@ -2,6 +2,8 @@
 name: Work Item Assessment
 description: Assesses a GitHub issue or Azure DevOps work item for quality risk, acceptance criteria quality, defect signals and likely root causes.
 outputSchema: workItemAssessment
+domain: requirements
+category: Work item readiness
 ---
 
 # Work Item Assessment
