@@ -24,6 +24,9 @@ import type { BugReport, ExternalBug } from './connectors/connector.types';
 import { searchTerms } from './connectors/github.connector';
 import { IntegrationsService, type ResolvedIntegration } from './integrations.service';
 
+/** Resource-level check run once the target tracker is known (GitHub or Azure DevOps). */
+export type TrackerAuthorizer = (provider: 'github' | 'azure_devops') => Promise<void>;
+
 type AssessmentRow = Prisma.WorkItemAssessmentGetPayload<object>;
 
 const toAssessment = (row: AssessmentRow): WorkItemAssessment => {
@@ -243,7 +246,12 @@ export class WorkItemIntelligenceService {
   }
 
   /** Creates the bug in the tracker. Only reviewed (open) defects, and only once. */
-  raise(projectId: string, defectId: string, integrationId?: string): Promise<Defect> {
+  raise(
+    projectId: string,
+    defectId: string,
+    integrationId?: string,
+    authorize?: TrackerAuthorizer,
+  ): Promise<Defect> {
     return this.lock.run(`raise:${defectId}`, async () => {
       const defect = await this.defects.get(projectId, defectId);
       if (defect.status !== 'open')
@@ -251,6 +259,7 @@ export class WorkItemIntelligenceService {
       if (defect.externalId) throw new BadRequestException(INTEGRATION_MESSAGES.alreadyRaised);
       const resolved = await this.targetIntegration(projectId, defect, integrationId, true);
       if (!resolved) throw new BadRequestException(INTEGRATION_MESSAGES.noIntegrationForDefect);
+      await authorize?.(resolved.row.provider);
 
       const report = await this.bugReport(defect, resolved);
       const created = await this.integrations.check(resolved.row.provider, () =>
@@ -270,10 +279,12 @@ export class WorkItemIntelligenceService {
     defectId: string,
     integrationId: string,
     externalNumber: number,
+    authorize?: TrackerAuthorizer,
   ): Promise<Defect> {
     const defect = await this.defects.get(projectId, defectId);
     if (defect.externalId) throw new BadRequestException(INTEGRATION_MESSAGES.alreadyRaised);
     const resolved = await this.integrations.resolve(projectId, integrationId);
+    await authorize?.(resolved.row.provider);
     const bug = await this.integrations.check(resolved.row.provider, () =>
       resolved.connector.getBug(resolved.config, resolved.secret, externalNumber),
     );

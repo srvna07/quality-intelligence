@@ -11,11 +11,13 @@ import {
   SKILL_DOMAINS,
   SKILL_ROUTING,
   SKILL_STAGES,
+  type PermissionKey,
 } from '@quality-intelligence/shared/tokens';
 import { runListQuerySchema } from '@quality-intelligence/shared/types';
 import { DefectsService } from '../defects/defects.service';
 import { InvestigationService } from '../investigation/investigation.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RbacService } from '../rbac/rbac.service';
 import { InsightsService } from '../quality/insights.service';
 import { ReleaseReadinessService } from '../quality/release-readiness.service';
 import { TraceabilityService } from '../quality/traceability.service';
@@ -48,13 +50,15 @@ export class McpServerFactory {
     private readonly runs: RunsService,
     private readonly investigations: InvestigationService,
     private readonly access: ProjectAccessService,
+    private readonly rbac: RbacService,
     private readonly readiness: ReleaseReadinessService,
     private readonly skills: SkillsService,
   ) {}
 
   /** Builds a server for one token holder; every tool only sees that user's projects. */
   create(user: UserProfile): McpServer {
-    const guard = async (id: string) => this.access.assertAccess(user, id);
+    // Every tool checks the same project permission the matching API route requires.
+    const guard = (id: string, permission: PermissionKey) => this.rbac.assert(user, permission, id);
     const server = new McpServer(
       { name: 'quality-intelligence', version: SERVER_VERSION },
       {
@@ -69,7 +73,7 @@ export class McpServerFactory {
         const ids = await this.access.accessibleProjectIds(user);
         return json(
           await this.prisma.project.findMany({
-            where: ids === null ? undefined : { id: { in: ids } },
+            where: { id: { in: ids } },
             select: {
               id: true,
               name: true,
@@ -98,7 +102,7 @@ export class McpServerFactory {
         },
       },
       async (args) => {
-        await guard(args.projectId);
+        await guard(args.projectId, 'requirements:view');
         const items = await this.requirements.list(args.projectId, {
           search: args.search,
           source: args.source,
@@ -127,7 +131,7 @@ export class McpServerFactory {
         inputSchema: { projectId },
       },
       async (args) => {
-        await guard(args.projectId);
+        await guard(args.projectId, 'traceability:view');
         return json(await this.traceability.matrix(args.projectId));
       },
     );
@@ -140,7 +144,7 @@ export class McpServerFactory {
         inputSchema: { projectId },
       },
       async (args) => {
-        await guard(args.projectId);
+        await guard(args.projectId, 'quality-insights:view');
         return json(await this.insights.get(args.projectId));
       },
     );
@@ -153,7 +157,7 @@ export class McpServerFactory {
         inputSchema: { projectId },
       },
       async (args) => {
-        await guard(args.projectId);
+        await guard(args.projectId, 'reports:view');
         return json(await this.readiness.assess(args.projectId));
       },
     );
@@ -166,7 +170,7 @@ export class McpServerFactory {
         inputSchema: { projectId, domain: z.enum(SKILL_DOMAINS).optional() },
       },
       async (args) => {
-        await guard(args.projectId);
+        await guard(args.projectId, 'skills:view');
         const skills = await this.skills.list({ user, projectId: args.projectId });
         return json(
           skills
@@ -197,7 +201,7 @@ export class McpServerFactory {
         },
       },
       async (args) => {
-        await guard(args.projectId);
+        await guard(args.projectId, 'skills:view');
         return json(
           await this.skills.route(
             { user, projectId: args.projectId },
@@ -218,7 +222,7 @@ export class McpServerFactory {
         },
       },
       async (args) => {
-        await guard(args.projectId);
+        await guard(args.projectId, 'test-runs:view');
         return json(
           await this.runs.list(
             args.projectId,
@@ -235,7 +239,7 @@ export class McpServerFactory {
         inputSchema: { projectId, runId: z.string().uuid() },
       },
       async (args) => {
-        await guard(args.projectId);
+        await guard(args.projectId, 'test-results:view');
         const run = await this.runs.get(args.projectId, args.runId);
         const investigation = await this.investigations.latest(args.projectId, args.runId);
         return json({ ...run, logs: run.logs.slice(-4000), investigation });
@@ -250,7 +254,7 @@ export class McpServerFactory {
         inputSchema: { projectId, status: z.enum(DEFECT_STATUSES).optional() },
       },
       async (args) => {
-        await guard(args.projectId);
+        await guard(args.projectId, 'defects:view');
         return json(await this.defects.list(args.projectId, { status: args.status }));
       },
     );

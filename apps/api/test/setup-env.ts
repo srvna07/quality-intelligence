@@ -20,3 +20,5 @@ process.env.LOG_FORMAT = 'pretty';
 process.env.LLM_PRICE_INPUT_PER_MTOK = '0.5';
 process.env.LLM_PRICE_OUTPUT_PER_MTOK = '2';
 process.env.AI_DATA_REDACTION = 'secrets';
+// Invitation links must use the configured public address, never a hard-coded localhost.
+process.env.APP_PUBLIC_URL = 'https://qi.example.test';

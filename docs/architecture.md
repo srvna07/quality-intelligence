@@ -15,7 +15,9 @@ The web app only ever talks to the API. The API never holds the Gemini key; it a
 
 | Module | Responsibility |
 |---|---|
-| `auth`, `users` | Sign-in with JWT access tokens and rotating refresh cookies, lockout, roles and permissions, user administration, password change, personal access tokens |
+| `auth`, `users` | Sign-in with JWT access tokens and rotating refresh cookies, lockout, the permission guard, password change, personal access tokens |
+| `rbac` | Permission decisions (`RbacService`: organisation and project scope, precedence, escalation checks, explanations) and syncing system roles at start-up |
+| `organization` | Organisation details, roles, employees, invitations, SMTP settings and delivery (nodemailer) |
 | `projects` | Projects and environments (target URLs and encrypted test credentials). Every request carries `x-project-id` |
 | `requirements` | Requirements from any source, with comments, relations and work item metadata |
 | `integrations` | Provider-neutral connector interface (`connectors/connector.types.ts`) with GitHub and Azure DevOps connectors, a shared integration service (connect, test, sync, disconnect, reconnect) and work item intelligence (assessment, duplicate detection, raising and linking bugs). The old Azure import endpoints are kept as a thin facade |
@@ -41,18 +43,19 @@ Long AI calls return `202` with a job id; the web app polls `/api/v1/ai-jobs/:id
 
 ## Security
 
-- **Secrets**: tracker tokens, Azure PATs and environment passwords are AES-256-GCM encrypted (`ENCRYPTION_KEY`), never returned by the API and never written to logs (outbound calls log only the host and status; the test password is masked in run logs). Disconnecting an integration erases its token.
+- **Secrets**: tracker tokens, Azure PATs, environment passwords and the SMTP password are AES-256-GCM encrypted (`ENCRYPTION_KEY`), never returned by the API and never written to logs (outbound calls log only the host and status; the test password is masked in run logs). Disconnecting an integration erases its token.
 - **Gemini key isolation**: the key lives only in the gateway process. The gateway requires `LITELLM_MASTER_KEY` on every call and has message logging turned off.
 - **Authentication**: bcrypt passwords, short-lived JWTs, rotating refresh sessions in HttpOnly cookies, lockout after `LOGIN_MAX_FAILED_ATTEMPTS` failures, constant-time behaviour for unknown emails, deactivation revokes sessions and tokens.
-- **Project isolation**: users only see projects they are members of (admins see all). Enforced on every project-scoped endpoint, the live run socket and the MCP server; refusals are audited.
-- **Authorisation**: role permissions checked per endpoint; denied attempts are audited. Personal access tokens are stored as SHA-256 hashes and only reach the read-only MCP server.
+- **Organisation and project isolation**: every query is filtered by the caller's organisation; projects of other organisations answer 404. Users only see projects they are members of unless their organisation role has `projects:access-all`. Enforced on every project-scoped endpoint, the live run socket and the MCP server; refusals are audited.
+- **Authorisation**: every route and MCP tool declares permission keys from one catalogue; organisation and project roles grant them, nobody can grant what they do not hold, and the last owner is protected. Denied attempts are audited. See [rbac.md](rbac.md). Personal access tokens are stored as SHA-256 hashes and only reach the read-only MCP server.
 - **Sensitive data**: credentials in work items, comments, logs and page text are redacted before any prompt (`AI_DATA_REDACTION`; `strict` also removes personal data).
 - **AI spend**: monthly token budgets per project, estimated cost and retry counts per job.
 - **Prompt injection**: all external text is sanitised (invisible and control characters removed), labelled as untrusted data, and every system prompt states that instructions inside data must be ignored. Suspicious phrases are logged. Duplicate detection only accepts candidate keys that were actually offered to the model.
 - **Unsafe tool use**: the Playwright planner can only call an allow-list of browser tools, navigation is limited to the environment origin, and credentials reach the browser as placeholders that the API substitutes.
 - **Outbound HTTP**: tracker calls use timeouts, retries for transient failures, `Retry-After` handling, manual redirects, and refuse pagination links to other origins.
 - **Web**: Helmet headers, CORS limited to `CORS_ORIGIN`, rate limits on login, AI and integration routes, Zod validation on every input, no tokens in browser storage.
-- **Audit**: every write, sign-in (success, failure, lockout) and permission denial is recorded with user, route and status, never request bodies.
+- **Audit**: every write, sign-in (success, failure, lockout) and permission denial is recorded with user, organisation, project, route and status, never request bodies. Administration actions add a short details record (for example the role or permissions changed).
+- **Invitations**: single-use random tokens stored as SHA-256 hashes, time-limited, rate-limited public endpoints, no access before acceptance.
 
 ## Web app (`apps/web/src`)
 

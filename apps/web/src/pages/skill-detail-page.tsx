@@ -17,7 +17,6 @@ import ArrowBack from '@mui/icons-material/ArrowBack';
 import History from '@mui/icons-material/History';
 import Download from '@mui/icons-material/Download';
 import {
-  PERMISSIONS,
   SKILL_KIND_LABELS,
   SKILLS_ROUTE,
   SKILL_VERSION_STATUS_LABELS,
@@ -71,8 +70,7 @@ export default function SkillDetailPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { can, user } = useAuthUser();
-  const canManage = can(PERMISSIONS.skillsManage);
-  const isAdmin = user?.role === 'admin';
+  const canManage = can('skills:edit');
   const [tab, setTab] = useState<SkillTab>('overview');
   const [savedForReview, setSavedForReview] = useState(false);
   const [draft, setDraft] = useState('');
@@ -90,6 +88,9 @@ export default function SkillDetailPage() {
     enabled: tab === 'history' || Boolean(skillQuery.data?.pendingReview),
   });
   const skill = skillQuery.data;
+  // Platform (protected) skills are approved by platform admins; the organisation's own by
+  // anyone holding skills:approve. The API applies the same rule.
+  const isAdmin = can('skills:approve') && (!skill?.isProtected || Boolean(user?.isPlatformAdmin));
 
   useEffect(() => {
     if (skill) setDraft(skill.content);

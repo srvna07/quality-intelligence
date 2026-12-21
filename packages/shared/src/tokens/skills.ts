@@ -112,7 +112,9 @@ export const SKILL_MESSAGES = {
   slugTaken: 'A skill with this name already exists. Choose another name.',
   knowledgeOnly: 'Custom skills are knowledge skills: remove outputSchema from the frontmatter.',
   projectRequired: 'Select a project to create a project skill',
-  sharedForbidden: 'Only admins can change shared platform skills directly',
+  sharedForbidden: 'You need the skill approval permission to do this',
+  platformSkill:
+    'Platform skills are shared by every organisation and only platform administrators can change them. Create your own knowledge skill instead.',
 } as const;
 
 /** Testing domains the skills library is organised by. */

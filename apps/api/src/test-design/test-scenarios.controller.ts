@@ -17,7 +17,6 @@ import {
   AI_MESSAGES,
   TEST_DESIGN_ENDPOINTS,
   TEST_SCENARIOS_CONTROLLER_PATH,
-  PERMISSIONS,
 } from '@quality-intelligence/shared/tokens';
 import {
   reviewStatusInputSchema,
@@ -53,6 +52,7 @@ export class TestScenariosController {
     private readonly jobs: AiJobsService,
   ) {}
 
+  @RequirePermission('scenarios:view')
   @Get()
   @ApiOperation({ summary: 'List test scenarios for the selected project' })
   @ApiResponse({ status: HttpStatus.OK, type: [TestScenarioDto] })
@@ -63,6 +63,7 @@ export class TestScenariosController {
     return this.testDesign.listScenarios(projectId, query);
   }
 
+  @RequirePermission('scenarios:edit')
   @Patch(':scenarioId')
   @ApiOperation({ summary: 'Edit a test scenario' })
   @ApiBody({ type: TestScenarioInputDto })
@@ -76,7 +77,7 @@ export class TestScenariosController {
     return this.testDesign.updateScenario(projectId, scenarioId, data);
   }
 
-  @RequirePermission(PERMISSIONS.reviewApprove)
+  @RequirePermission('scenarios:approve')
   @Post(`:scenarioId/${TEST_DESIGN_ENDPOINTS.status}`)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Approve, reject or reopen a test scenario' })
@@ -90,6 +91,7 @@ export class TestScenariosController {
     return this.testDesign.setScenarioStatus(projectId, scenarioId, status);
   }
 
+  @RequirePermission('test-cases:create', 'ai-workflows:execute')
   @Post(`:scenarioId/${TEST_DESIGN_ENDPOINTS.generateTestCases}`)
   @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.ACCEPTED)

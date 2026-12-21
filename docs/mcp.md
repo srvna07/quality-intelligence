@@ -22,7 +22,7 @@ MCP clients such as Claude Desktop or an IDE agent can read projects, requiremen
 | `get_test_run` | `projectId`, `runId` | Run with steps, failure and latest investigation |
 | `list_defects` | `projectId`, optional `status` | Defects |
 
-All tools are read-only; nothing an MCP client sends can change data. A token only sees the projects its user is a member of (admins see all).
+All tools are read-only; nothing an MCP client sends can change data. Each tool checks the same permission as the matching API route (for example `requirements:view`), with the token user's organisation and project roles. A token only sees projects of its user's organisation that the user can open.
 
 Example client configuration (a client that supports remote HTTP servers):
 

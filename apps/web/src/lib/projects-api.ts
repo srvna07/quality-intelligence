@@ -2,9 +2,12 @@ import { PROJECT_API_ROUTES } from '@quality-intelligence/shared/tokens';
 import { z } from 'zod';
 import {
   environmentSchema,
+  projectAccessSchema,
+  projectCandidateSchema,
   projectListSchema,
   projectMemberSchema,
   projectSchema,
+  roleSchema,
 } from '@quality-intelligence/shared/types';
 import type {
   Environment,
@@ -72,14 +75,42 @@ export async function listProjectMembers(projectId: string) {
   return memberList.parse(await authFetchJson(PROJECT_API_ROUTES.members(projectId)));
 }
 
-export async function listMemberCandidates(projectId: string) {
-  return memberList.parse(await authFetchJson(PROJECT_API_ROUTES.memberCandidates(projectId)));
+export async function listMemberCandidates(projectId: string, search = '') {
+  const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
+  return z
+    .array(projectCandidateSchema)
+    .parse(await authFetchJson(`${PROJECT_API_ROUTES.memberCandidates(projectId)}${query}`));
 }
 
-export async function addProjectMember(projectId: string, userId: string) {
+export async function addProjectMembers(projectId: string, userIds: string[], roleId: string) {
   return memberList.parse(
-    await authFetchJson(PROJECT_API_ROUTES.members(projectId), jsonRequest('POST', { userId })),
+    await authFetchJson(
+      PROJECT_API_ROUTES.members(projectId),
+      jsonRequest('POST', { userIds, roleId }),
+    ),
   );
+}
+
+export async function changeProjectMemberRole(projectId: string, userId: string, roleId: string) {
+  return memberList.parse(
+    await authFetchJson(
+      PROJECT_API_ROUTES.member(projectId, userId),
+      jsonRequest('PATCH', { roleId }),
+    ),
+  );
+}
+
+export const projectRolesQueryKey = (projectId: string) => ['project-roles', projectId] as const;
+
+/** Active project roles with their permissions, for the role picker. */
+export async function listProjectRoles(projectId: string) {
+  return z.array(roleSchema).parse(await authFetchJson(PROJECT_API_ROUTES.roles(projectId)));
+}
+
+export const projectAccessQueryKey = (projectId: string) => ['project-access', projectId] as const;
+
+export async function getProjectAccess(projectId: string) {
+  return projectAccessSchema.parse(await authFetchJson(PROJECT_API_ROUTES.access(projectId)));
 }
 
 export async function removeProjectMember(projectId: string, userId: string) {

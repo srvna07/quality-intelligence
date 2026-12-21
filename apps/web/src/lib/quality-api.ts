@@ -7,7 +7,6 @@ import {
   FAILURE_ANALYSIS_API_ROUTES,
   INTEGRATION_API_ROUTES,
   QUALITY_API_ROUTES,
-  USER_API_ROUTES,
   type AiJobKind,
   type DefectStatus,
 } from '@quality-intelligence/shared/tokens';
@@ -29,7 +28,6 @@ import {
   latestCoverageResponseSchema,
   latestInvestigationResponseSchema,
   latestReviewResponseSchema,
-  managedUserSchema,
   qualityInsightsSchema,
   remoteContainerSchema,
   syncResultSchema,
@@ -41,12 +39,10 @@ import {
   type ContainersInput,
   type CreateApiTokenInput,
   type CreateIntegrationInput,
-  type CreateUserInput,
   type DefectInput,
   type SyncInput,
   type TestDraftInput,
   type UpdateIntegrationInput,
-  type UpdateUserInput,
 } from '@quality-intelligence/shared/types';
 import { deleteRequest, jsonRequest } from './api-client';
 import { runAiJob } from './ai-jobs-api';
@@ -63,7 +59,6 @@ export const qualityKeys = {
   integrations: (projectId: string | null) => ['integrations', projectId],
   aiJobs: (projectId: string | null) => ['ai-jobs', projectId],
   aiStatus: ['ai-status'],
-  users: ['users'],
   tokens: ['api-tokens'],
   budget: (projectId: string | null) => ['ai-budget', projectId],
   readiness: (projectId: string | null) => ['release-readiness', projectId],
@@ -193,26 +188,7 @@ export const listAiJobs = async (page: number, kind?: AiJobKind) => {
   return aiJobPageSchema.parse(await authFetchJson(`${AI_JOB_API_ROUTES.list}?${params}`));
 };
 
-// ---------------------------------------------------------------- users and account
-
-export const listUsers = async () =>
-  z.array(managedUserSchema).parse(await authFetchJson(USER_API_ROUTES.list));
-
-export const createUser = async (input: CreateUserInput) =>
-  managedUserSchema.parse(await post(USER_API_ROUTES.list, input));
-
-export const updateUser = async (id: string, input: UpdateUserInput) =>
-  managedUserSchema.parse(
-    await authFetchJson(USER_API_ROUTES.detail(id), jsonRequest('PATCH', input)),
-  );
-
-export const setUserActive = async (id: string, active: boolean) =>
-  managedUserSchema.parse(
-    await post(active ? USER_API_ROUTES.reactivate(id) : USER_API_ROUTES.deactivate(id)),
-  );
-
-export const resetUserPassword = async (id: string, password: string) =>
-  managedUserSchema.parse(await post(USER_API_ROUTES.resetPassword(id), { password }));
+// ---------------------------------------------------------------- account
 
 export const changePassword = (input: ChangePasswordInput) =>
   authFetchJson(ACCOUNT_API_ROUTES.password, jsonRequest('POST', input));

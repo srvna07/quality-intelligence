@@ -4,7 +4,6 @@ import {
   AZURE_DEVOPS_CONTROLLER_PATH,
   AZURE_DEVOPS_ENDPOINTS,
   REQUIREMENT_MESSAGES,
-  PERMISSIONS,
 } from '@quality-intelligence/shared/tokens';
 import {
   azureConnectionInputSchema,
@@ -37,6 +36,7 @@ import { AzureDevOpsService } from './azure-devops.service';
 export class AzureDevOpsController {
   constructor(private readonly azure: AzureDevOpsService) {}
 
+  @RequirePermission('integrations:view')
   @Get(AZURE_DEVOPS_ENDPOINTS.connection)
   @ApiOperation({ summary: 'Get the Azure DevOps connection for the selected project' })
   @ApiResponse({ status: HttpStatus.OK, type: AzureConnectionDto })
@@ -44,7 +44,11 @@ export class AzureDevOpsController {
     return this.azure.getConnection(projectId);
   }
 
-  @RequirePermission(PERMISSIONS.projectsManage)
+  @RequirePermission(
+    'integrations:configure',
+    'azure-devops:manage',
+    'integration-credentials:manage',
+  )
   @Put(AZURE_DEVOPS_ENDPOINTS.connection)
   @ApiOperation({ summary: 'Save the Azure DevOps connection; the PAT is stored encrypted' })
   @ApiBody({ type: AzureConnectionInputDto })
@@ -56,6 +60,7 @@ export class AzureDevOpsController {
     return this.azure.saveConnection(projectId, data);
   }
 
+  @RequirePermission('requirements:create')
   @Post(AZURE_DEVOPS_ENDPOINTS.import)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Import user stories by WIQL query or work item IDs' })

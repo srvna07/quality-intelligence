@@ -14,7 +14,6 @@ import {
   INTEGRATION_STATUS_LABELS,
   NAV_ACCENTS,
   NAV_LABELS,
-  PERMISSIONS,
   type IntegrationProvider,
 } from '@quality-intelligence/shared/tokens';
 import type { Integration } from '@quality-intelligence/shared/types';
@@ -52,7 +51,7 @@ interface ConnectState {
 export default function IntegrationsPage() {
   const projectId = useAppSelector((state) => state.projectContext.projectId);
   const { can } = useAuthUser();
-  const canManage = can(PERMISSIONS.projectsManage);
+  const canManage = can('integrations:configure');
   const queryClient = useQueryClient();
   const key = qualityKeys.integrations(projectId);
 

@@ -34,6 +34,7 @@ import {
 } from '../projects/project-context';
 import { GenerateScenariosDto, LatestAnalysisDto } from './dto/test-design.dto';
 import { TestDesignService } from './test-design.service';
+import { RequirePermission } from '../auth/permissions.guard';
 
 @ApiTags(REQUIREMENTS_CONTROLLER_PATH)
 @ApiBearerAuth()
@@ -46,6 +47,7 @@ export class RequirementGenerationController {
     private readonly jobs: AiJobsService,
   ) {}
 
+  @RequirePermission('requirements:view')
   @Get(`:requirementId/${TEST_DESIGN_ENDPOINTS.analysis}`)
   @ApiOperation({ summary: 'Get the latest AI analysis of a requirement' })
   @ApiResponse({ status: HttpStatus.OK, type: LatestAnalysisDto })
@@ -56,6 +58,7 @@ export class RequirementGenerationController {
     return { analysis: await this.testDesign.latestAnalysis(projectId, requirementId) };
   }
 
+  @RequirePermission('requirements:view', 'ai-workflows:execute')
   @Post(`:requirementId/${TEST_DESIGN_ENDPOINTS.analysis}`)
   @UseGuards(ThrottlerGuard)
   @ApiOperation({ summary: 'Run the requirement analysis skill' })
@@ -74,6 +77,7 @@ export class RequirementGenerationController {
     );
   }
 
+  @RequirePermission('scenarios:create', 'ai-workflows:execute')
   @Post(`:requirementId/${TEST_DESIGN_ENDPOINTS.generateScenarios}`)
   @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.ACCEPTED)

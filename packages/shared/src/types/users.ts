@@ -4,39 +4,7 @@ import {
   API_TOKEN_MAX_DAYS,
   API_TOKEN_NAME_MAX_LENGTH,
 } from '../tokens/users';
-import { USER_ROLES } from '../tokens/roles';
-import { emailSchema, passwordSchema, personNameSchema } from './auth';
-
-export const managedUserSchema = z.object({
-  id: z.string().uuid(),
-  email: z.string().email(),
-  firstName: z.string(),
-  lastName: z.string(),
-  role: z.enum(USER_ROLES),
-  active: z.boolean(),
-  locked: z.boolean(),
-  lastLoginAt: z.coerce.date().nullable(),
-  createdAt: z.coerce.date(),
-});
-export type ManagedUser = z.infer<typeof managedUserSchema>;
-
-export const createUserInputSchema = z.object({
-  email: emailSchema,
-  firstName: personNameSchema,
-  lastName: personNameSchema,
-  role: z.enum(USER_ROLES),
-  password: passwordSchema,
-});
-export type CreateUserInput = z.infer<typeof createUserInputSchema>;
-
-export const updateUserInputSchema = z
-  .object({
-    firstName: personNameSchema,
-    lastName: personNameSchema,
-    role: z.enum(USER_ROLES),
-  })
-  .partial();
-export type UpdateUserInput = z.infer<typeof updateUserInputSchema>;
+import { passwordSchema } from './auth';
 
 export const resetPasswordInputSchema = z.object({ password: passwordSchema });
 export type ResetPasswordInput = z.infer<typeof resetPasswordInputSchema>;

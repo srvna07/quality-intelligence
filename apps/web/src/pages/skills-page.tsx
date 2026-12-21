@@ -14,7 +14,6 @@ import Route from '@mui/icons-material/AltRoute';
 import UploadFile from '@mui/icons-material/UploadFile';
 import {
   NAV_LABELS,
-  PERMISSIONS,
   SKILL_DOMAINS,
   SKILL_DOMAIN_LABELS,
   SKILL_KINDS,
@@ -83,8 +82,8 @@ const matches = (skill: SkillSummary, search: string) => {
 export default function SkillsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { can, user } = useAuthUser();
-  const canManage = can(PERMISSIONS.skillsManage);
+  const { can } = useAuthUser();
+  const canManage = can('skills:create');
   const projectId = useAppSelector((state) => state.projectContext.projectId);
   const [search, setSearch] = useState('');
   const [domain, setDomain] = useState<SkillDomain | 'all'>('all');
@@ -395,7 +394,7 @@ export default function SkillsPage() {
       <SkillCreateDialog
         open={dialog === 'create' || dialog === 'import'}
         mode={dialog === 'import' ? 'import' : 'create'}
-        isAdmin={user?.role === 'admin'}
+        isAdmin={can('skills:approve')}
         onClose={() => setDialog(null)}
         onCreated={(skill) => {
           void queryClient.invalidateQueries({ queryKey: skillsQueryKey });

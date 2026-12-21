@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { PrismaClient, type UserRole } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 import request, { type Response } from 'supertest';
 import {
   AI_JOB_API_ROUTES,
@@ -14,13 +14,14 @@ import { LlmService } from '../../src/ai/llm.service';
 import { BrowserSessionFactory } from '../../src/scripts/script-planner.service';
 import { resetTestDatabase, TEST_PASSWORD, TEST_USERS } from './database';
 import { FakeBrowserSessionFactory, FakeLlmService } from './fake-ai';
+import { TEST_PROJECT_ROLES, type TestRole } from './test-users';
 
 export interface TestContext {
   app: NestExpressApplication;
   prisma: PrismaClient;
   llm: FakeLlmService;
   http: () => ReturnType<typeof request>;
-  tokens: Record<UserRole, string>;
+  tokens: Record<TestRole, string>;
 }
 
 export async function createFakeAiApp(logger = false) {
@@ -44,8 +45,8 @@ export async function createTestContext(): Promise<TestContext> {
   await app.init();
   const http = () => request(app.getHttpServer());
 
-  const tokens = {} as Record<UserRole, string>;
-  for (const [role, email] of Object.entries(TEST_USERS) as [UserRole, string][]) {
+  const tokens = {} as Record<TestRole, string>;
+  for (const [role, email] of Object.entries(TEST_USERS) as [TestRole, string][]) {
     const response = await http()
       .post(API_ROUTES.auth.login)
       .send({ email, password: TEST_PASSWORD });
@@ -88,11 +89,34 @@ export async function settleJob(
   return { body: job.result, job };
 }
 
-/** Adds every seeded test user to a project, as an admin or QA lead would in the app. */
+/**
+ * Adds every seeded test user to a project, as an administrator would in the app: the admin as
+ * Project Administrator, the lead as QA Lead and the tester as QA Engineer.
+ */
 export async function addProjectMembers(context: TestContext, projectId: string): Promise<void> {
-  const users = await context.prisma.user.findMany({ select: { id: true } });
-  await context.prisma.projectMember.createMany({
-    data: users.map((user) => ({ projectId, userId: user.id })),
-    skipDuplicates: true,
+  const project = await context.prisma.project.findUniqueOrThrow({
+    where: { id: projectId },
+    select: { organizationId: true },
   });
+  for (const [role, email] of Object.entries(TEST_USERS) as [TestRole, string][]) {
+    const user = await context.prisma.user.findUniqueOrThrow({
+      where: { email },
+      select: { id: true },
+    });
+    const projectRole = await context.prisma.role.findUniqueOrThrow({
+      where: {
+        organizationId_scope_key: {
+          organizationId: project.organizationId,
+          scope: 'project',
+          key: TEST_PROJECT_ROLES[role],
+        },
+      },
+      select: { id: true },
+    });
+    await context.prisma.projectMember.upsert({
+      where: { projectId_userId: { projectId, userId: user.id } },
+      create: { projectId, userId: user.id, roleId: projectRole.id },
+      update: {},
+    });
+  }
 }

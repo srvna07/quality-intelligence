@@ -13,7 +13,8 @@ model User {
   passwordHash     String    @map("password_hash")
   firstName        String    @map("first_name")
   lastName         String    @map("last_name")
-  role             UserRole  @default(tester) @map("role")
+  /// Operators of the deployment: may change platform (seeded) skills.
+  isPlatformAdmin  Boolean   @default(false) @map("is_platform_admin")
   failedLoginCount Int       @default(0) @map("failed_login_count")
   lockedUntil      DateTime? @map("locked_until")
   lastLoginAt      DateTime? @map("last_login_at")
@@ -24,8 +25,12 @@ model User {
   refreshTokens         RefreshToken[]
   apiTokens             ApiToken[]
   projectMembers        ProjectMember[]
-  skillVersionsAuthored SkillVersion[]  @relation("SkillVersionAuthor")
-  skillVersionsReviewed SkillVersion[]  @relation("SkillVersionReviewer")
+  skillVersionsAuthored SkillVersion[]      @relation("SkillVersionAuthor")
+  skillVersionsReviewed SkillVersion[]      @relation("SkillVersionReviewer")
+  membership            OrganizationMember? @relation("MemberUser")
+  ownedProjects         Project[]           @relation("ProjectOwner")
+  invitationsSent       Invitation[]        @relation("InvitationInviter")
+  invitationsAccepted   Invitation[]        @relation("InvitationAcceptedBy")
 
   @@map("users")
 }
@@ -38,13 +43,21 @@ enum EnvironmentName {
 }
 
 model Project {
-  id          String   @id @default(uuid()) @map("id")
-  name        String   @map("name")
-  slug        String   @unique @map("slug")
-  domain      String?  @map("domain")
-  description String?  @map("description")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id             String        @id @default(uuid()) @map("id")
+  organizationId String        @map("organization_id")
+  name           String        @map("name")
+  slug           String        @unique @map("slug")
+  key            String?       @map("key")
+  status         ProjectStatus @default(active) @map("status")
+  ownerId        String?       @map("owner_id")
+  domain         String?       @map("domain")
+  description    String?       @map("description")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  owner              User?               @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  invitationProjects InvitationProject[]
 
   environments    Environment[]
   requirements    Requirement[]
@@ -66,6 +79,8 @@ model Project {
   /// Monthly AI token budget for this project; null uses AI_PROJECT_MONTHLY_TOKEN_LIMIT.
   aiMonthlyTokenLimit Int? @map("ai_monthly_token_limit")
 
+  @@unique([organizationId, key])
+  @@index([organizationId, name])
   @@map("projects")
 }
 
@@ -73,14 +88,18 @@ model Project {
 model ProjectMember {
   projectId String   @map("project_id")
   userId    String   @map("user_id")
+  roleId    String   @map("role_id")
   addedById String?  @map("added_by_id")
   createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role    Role    @relation(fields: [roleId], references: [id], onDelete: Restrict)
 
   @@id([projectId, userId])
   @@index([userId])
+  @@index([roleId])
   @@map("project_members")
 }
 
@@ -246,6 +265,8 @@ model Skill {
   isActive        Boolean    @default(true) @map("is_active")
   activeVersionId String?    @unique @map("active_version_id")
   scope           SkillScope @default(shared) @map("scope")
+  /// Null for platform skills (seeded from the skills folder), shared by every organisation.
+  organizationId  String?    @map("organization_id")
   projectId       String?    @map("project_id")
   isProtected     Boolean    @default(false) @map("is_protected")
   createdAt       DateTime   @default(now()) @map("created_at")
@@ -254,9 +275,11 @@ model Skill {
   versions      SkillVersion[]   @relation("SkillVersions")
   activeVersion SkillVersion?    @relation("ActiveSkillVersion", fields: [activeVersionId], references: [id])
   project       Project?         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  organization  Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   executions    SkillExecution[]
 
   @@index([projectId])
+  @@index([organizationId])
   @@map("skills")
 }
 
@@ -516,25 +539,24 @@ model TestRun {
   @@map("test_runs")
 }
 
-enum UserRole {
-  admin
-  qa_lead
-  tester
-}
-
 model AuditLog {
-  id         String   @id @default(uuid()) @map("id")
-  userId     String?  @map("user_id")
-  projectId  String?  @map("project_id")
-  action     String   @map("action")
-  method     String   @map("method")
-  route      String   @map("route")
-  entityId   String?  @map("entity_id")
-  statusCode Int      @map("status_code")
-  requestId  String   @map("request_id")
-  createdAt  DateTime @default(now()) @map("created_at")
+  id             String   @id @default(uuid()) @map("id")
+  organizationId String?  @map("organization_id")
+  userId         String?  @map("user_id")
+  projectId      String?  @map("project_id")
+  action         String   @map("action")
+  method         String   @map("method")
+  route          String   @map("route")
+  entityId       String?  @map("entity_id")
+  statusCode     Int      @map("status_code")
+  requestId      String   @map("request_id")
+  /// What changed, for administrative actions (before and after values, never secrets).
+  details        Json?    @map("details")
+  createdAt      DateTime @default(now()) @map("created_at")
 
   @@index([createdAt])
+  @@index([organizationId, createdAt])
+  @@index([entityId])
   @@index([projectId, createdAt])
   @@index([userId, createdAt])
   @@map("audit_logs")
@@ -736,4 +758,211 @@ model WorkItemAssessment {
 
   @@index([requirementId, createdAt])
   @@map("work_item_assessments")
+}
+
+enum OrganizationMemberStatus {
+  active
+  suspended
+}
+
+enum RoleScope {
+  organization
+  project
+}
+
+enum ProjectStatus {
+  active
+  on_hold
+  archived
+}
+
+enum InvitationStatus {
+  pending
+  accepted
+  expired
+  revoked
+}
+
+enum EmailDeliveryStatus {
+  sent
+  failed
+}
+
+enum SmtpSecurity {
+  starttls
+  ssl
+  none
+}
+
+model Organization {
+  id          String   @id @default(uuid()) @map("id")
+  name        String   @map("name")
+  slug        String   @unique @map("slug")
+  logoUrl     String?  @map("logo_url")
+  description String?  @map("description")
+  website     String?  @map("website")
+  /// Access policies: invitation lifetime, allowed email domains, invitation rules.
+  settings    Json     @default("{}") @map("settings")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  members         OrganizationMember[]
+  roles           Role[]
+  projects        Project[]
+  invitations     Invitation[]
+  emailSettings   EmailSettings?
+  emailDeliveries EmailDelivery[]
+  skills          Skill[]
+
+  @@map("organizations")
+}
+
+/// One organisation per user. Suspension blocks sign-in without deactivating the account.
+model OrganizationMember {
+  organizationId String                   @map("organization_id")
+  userId         String                   @unique @map("user_id")
+  roleId         String                   @map("role_id")
+  status         OrganizationMemberStatus @default(active) @map("status")
+  employeeId     String?                  @map("employee_id")
+  department     String?                  @map("department")
+  designation    String?                  @map("designation")
+  joinedAt       DateTime                 @default(now()) @map("joined_at")
+  updatedAt      DateTime                 @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation("MemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([organizationId, userId])
+  @@unique([organizationId, employeeId])
+  @@index([organizationId, status])
+  @@index([roleId])
+  @@map("organization_members")
+}
+
+model Role {
+  id             String    @id @default(uuid()) @map("id")
+  organizationId String    @map("organization_id")
+  scope          RoleScope @map("scope")
+  key            String    @map("key")
+  name           String    @map("name")
+  description    String?   @map("description")
+  isSystem       Boolean   @default(false) @map("is_system")
+  isActive       Boolean   @default(true) @map("is_active")
+  createdById    String?   @map("created_by_id")
+  updatedById    String?   @map("updated_by_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  organization       Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  permissions        RolePermission[]
+  orgMembers         OrganizationMember[]
+  projectMembers     ProjectMember[]
+  invitations        Invitation[]
+  invitationProjects InvitationProject[]
+
+  @@unique([organizationId, scope, key])
+  @@unique([organizationId, scope, name])
+  @@map("roles")
+}
+
+model RolePermission {
+  roleId     String @map("role_id")
+  permission String @map("permission")
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permission])
+  @@map("role_permissions")
+}
+
+/// Only the SHA-256 hash of the invitation token is stored. One pending invitation per email.
+model Invitation {
+  id             String           @id @default(uuid()) @map("id")
+  organizationId String           @map("organization_id")
+  email          String           @map("email")
+  firstName      String?          @map("first_name")
+  lastName       String?          @map("last_name")
+  employeeId     String?          @map("employee_id")
+  department     String?          @map("department")
+  designation    String?          @map("designation")
+  orgRoleId      String           @map("org_role_id")
+  status         InvitationStatus @default(pending) @map("status")
+  tokenHash      String           @unique @map("token_hash")
+  expiresAt      DateTime         @map("expires_at")
+  invitedById    String?          @map("invited_by_id")
+  acceptedById   String?          @map("accepted_by_id")
+  acceptedAt     DateTime?        @map("accepted_at")
+  revokedAt      DateTime?        @map("revoked_at")
+  lastSentAt     DateTime?        @map("last_sent_at")
+  sendCount      Int              @default(0) @map("send_count")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orgRole      Role                @relation(fields: [orgRoleId], references: [id], onDelete: Restrict)
+  invitedBy    User?               @relation("InvitationInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  acceptedBy   User?               @relation("InvitationAcceptedBy", fields: [acceptedById], references: [id], onDelete: SetNull)
+  projects     InvitationProject[]
+  deliveries   EmailDelivery[]
+
+  @@index([organizationId, status])
+  @@index([email])
+  @@map("invitations")
+}
+
+model InvitationProject {
+  invitationId String @map("invitation_id")
+  projectId    String @map("project_id")
+  roleId       String @map("role_id")
+
+  invitation Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([invitationId, projectId])
+  @@index([projectId])
+  @@map("invitation_projects")
+}
+
+/// SMTP settings per organisation. The password is encrypted with AES-256-GCM and never returned.
+model EmailSettings {
+  organizationId    String               @id @map("organization_id")
+  host              String               @map("host")
+  port              Int                  @map("port")
+  security          SmtpSecurity         @map("security")
+  username          String               @map("username")
+  passwordEncrypted String               @map("password_encrypted")
+  fromEmail         String               @map("from_email")
+  fromName          String               @map("from_name")
+  lastTestAt        DateTime?            @map("last_test_at")
+  lastTestStatus    EmailDeliveryStatus? @map("last_test_status")
+  lastTestError     String?              @map("last_test_error")
+  updatedById       String?              @map("updated_by_id")
+  createdAt         DateTime             @default(now()) @map("created_at")
+  updatedAt         DateTime             @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("email_settings")
+}
+
+model EmailDelivery {
+  id             String              @id @default(uuid()) @map("id")
+  organizationId String              @map("organization_id")
+  invitationId   String?             @map("invitation_id")
+  kind           String              @map("kind")
+  toEmail        String              @map("to_email")
+  subject        String              @map("subject")
+  status         EmailDeliveryStatus @map("status")
+  error          String?             @map("error")
+  messageId      String?             @map("message_id")
+  createdAt      DateTime            @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitation   Invitation?  @relation(fields: [invitationId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([invitationId])
+  @@map("email_deliveries")
 }

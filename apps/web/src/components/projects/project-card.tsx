@@ -39,6 +39,7 @@ import {
   projectNameSx,
   projectTitleBlockSx,
 } from './project-card-styles';
+import { useProjectPermissions } from '../../lib/use-project-permissions';
 
 const BADGE_LETTERS = 2;
 
@@ -53,8 +54,6 @@ export interface ProjectCardProps {
   onAddEnvironment: () => void;
   onEditEnvironment: (environment: Environment) => void;
   onDeleteEnvironment: (environment: Environment) => void;
-  canManage: boolean;
-  canDelete: boolean;
 }
 
 export function ProjectCard({
@@ -68,9 +67,12 @@ export function ProjectCard({
   onAddEnvironment,
   onEditEnvironment,
   onDeleteEnvironment,
-  canManage,
-  canDelete,
 }: ProjectCardProps) {
+  const can = useProjectPermissions(project.id);
+  const canEdit = can('projects:edit');
+  const canSettings = can('projects:manage-settings');
+  const canMembers = can('projects:manage-members');
+  const canDelete = can('projects:delete');
   const canAddEnvironment = project.environments.length < ENVIRONMENT_NAMES.length;
 
   return (
@@ -83,14 +85,14 @@ export function ProjectCard({
           </Typography>
           {project.domain && <Chip label={project.domain} size="small" variant="outlined" />}
         </Box>
-        {canManage && onManageMembers && (
+        {canMembers && onManageMembers && (
           <Tooltip title={qualityMessages.members.manage}>
             <IconButton onClick={onManageMembers} aria-label={qualityMessages.members.manage}>
               <GroupOutlined />
             </IconButton>
           </Tooltip>
         )}
-        {canManage && (
+        {canEdit && (
           <Tooltip title={messages.projects.editProject}>
             <IconButton onClick={onEdit} aria-label={messages.projects.editProject}>
               <EditOutlined />
@@ -124,7 +126,7 @@ export function ProjectCard({
               disablePadding
               secondaryAction={
                 <Box sx={environmentActionsSx}>
-                  {canManage && (
+                  {canSettings && (
                     <IconButton
                       size="small"
                       onClick={() => onEditEnvironment(environment)}
@@ -133,7 +135,7 @@ export function ProjectCard({
                       <EditOutlined fontSize="small" />
                     </IconButton>
                   )}
-                  {canDelete && (
+                  {canSettings && (
                     <IconButton
                       size="small"
                       edge="end"
@@ -173,7 +175,7 @@ export function ProjectCard({
         </List>
       )}
 
-      {canManage && (
+      {canSettings && (
         <Box sx={projectCardFooterSx}>
           <Button
             size="small"

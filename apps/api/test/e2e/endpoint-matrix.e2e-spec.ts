@@ -100,15 +100,16 @@ const missingGlobal: Endpoint[] = [
   ['get', SKILL_API_ROUTES.versions(MISSING_ID)],
 ];
 
-const adminOnly: Endpoint[] = [
+/** Checked against a project every test user belongs to (admin, QA lead, QA engineer). */
+const adminOnly = (projectId: string): Endpoint[] => [
   ['get', AUDIT_API_ROUTES.list],
-  ['delete', PROJECT_API_ROUTES.detail(MISSING_ID)],
+  ['delete', PROJECT_API_ROUTES.detail(projectId)],
 ];
 
-const leadOrAdmin: Endpoint[] = [
+const leadOrAdmin = (projectId: string): Endpoint[] => [
   ['post', PROJECT_API_ROUTES.list],
-  ['patch', PROJECT_API_ROUTES.detail(MISSING_ID)],
-  ['post', PROJECT_API_ROUTES.environments(MISSING_ID)],
+  ['patch', PROJECT_API_ROUTES.detail(projectId)],
+  ['post', PROJECT_API_ROUTES.environments(projectId)],
   ['post', SKILL_API_ROUTES.versions(MISSING_ID)],
   ['post', SKILL_API_ROUTES.activate(MISSING_ID)],
   ['post', SKILL_API_ROUTES.deactivate(MISSING_ID)],
@@ -120,6 +121,7 @@ const label = ([method, path]: Endpoint) => `${method.toUpperCase()} ${path}`;
 describe('endpoint matrix', () => {
   let ctx: TestContext;
   let context: (token: string) => Record<string, string>;
+  let matrixProjectId: string;
 
   beforeAll(async () => {
     ctx = await createTestContext();
@@ -130,6 +132,7 @@ describe('endpoint matrix', () => {
       .send({ name: 'Matrix', environments: [{ name: 'dev', baseUrl: 'https://dev.example.com' }] })
       .expect(201);
     await addProjectMembers(ctx, project.body.id);
+    matrixProjectId = project.body.id;
     context = (token) => contextHeaders(token, project.body.id, project.body.environments[0].id);
   });
 
@@ -183,19 +186,26 @@ describe('endpoint matrix', () => {
     await ctx.http()[method](path).set(bearer(ctx.tokens.admin)).expect(400);
   });
 
-  it.each(adminOnly.map((e) => [label(e), e]))(
-    '%s returns 403 for a QA lead',
-    async (_name, [method, path]) => {
+  it('refuses a QA lead what only administrators may do', async () => {
+    for (const [method, path] of adminOnly(matrixProjectId)) {
       await ctx.http()[method](path).set(bearer(ctx.tokens.qa_lead)).send({}).expect(403);
-    },
-  );
+    }
+  });
 
-  it.each([...adminOnly, ...leadOrAdmin].map((e) => [label(e), e]))(
-    '%s returns 403 for a tester',
-    async (_name, [method, path]) => {
+  it('refuses a QA engineer what leads and administrators may do', async () => {
+    for (const [method, path] of [...adminOnly(matrixProjectId), ...leadOrAdmin(matrixProjectId)]) {
       await ctx.http()[method](path).set(bearer(ctx.tokens.tester)).send({}).expect(403);
-    },
-  );
+    }
+  });
+
+  it('hides projects a user is not a member of (404, not 403)', async () => {
+    for (const [method, path] of [
+      ['patch', PROJECT_API_ROUTES.detail(MISSING_ID)],
+      ['delete', PROJECT_API_ROUTES.detail(MISSING_ID)],
+    ] as Endpoint[]) {
+      await ctx.http()[method](path).set(bearer(ctx.tokens.tester)).send({}).expect(404);
+    }
+  });
 
   it('logs out idempotently without an access token or session cookie', async () => {
     await ctx.http().post(API_ROUTES.auth.logout).expect(204);

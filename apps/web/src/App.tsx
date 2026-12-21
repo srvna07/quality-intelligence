@@ -1,7 +1,9 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import {
+  ACCEPT_INVITATION_ROUTE,
   ACCOUNT_ROUTE,
+  ADMIN_ROUTE,
   HOME_ROUTE,
   LOGIN_ROUTE,
   SELECT_PROJECT_ROUTE,
@@ -16,6 +18,8 @@ import { SessionRestore } from './components/session-restore';
 import { navEntries } from './config/nav-config';
 import { CATCH_ALL_PATH } from './config/routes';
 const AccountPage = lazy(() => import('./pages/account-page'));
+const AcceptInvitationPage = lazy(() => import('./pages/accept-invitation-page'));
+const AdminPage = lazy(() => import('./pages/admin-page'));
 const LoginPage = lazy(() => import('./pages/login-page'));
 const SelectProjectPage = lazy(() => import('./pages/select-project-page'));
 const SkillDetailPage = lazy(() => import('./pages/skill-detail-page'));
@@ -30,6 +34,7 @@ export default function App() {
       <Suspense fallback={<QiLoader variant="fullscreen" />}>
         <Routes>
           <Route path={LOGIN_ROUTE} element={<LoginPage />} />
+          <Route path={ACCEPT_INVITATION_ROUTE} element={<AcceptInvitationPage />} />
           <Route element={<ProtectedRoute />}>
             <Route path={SELECT_PROJECT_ROUTE} element={<SelectProjectPage />} />
             <Route element={<RequireProjectContext />}>
@@ -43,6 +48,7 @@ export default function App() {
                   element={<TestScriptDetailPage />}
                 />
                 <Route path={`${TEST_RUNNER_ROUTE}/:runId`} element={<TestRunDetailPage />} />
+                <Route path={`${ADMIN_ROUTE}/:section`} element={<AdminPage />} />
                 <Route path={ACCOUNT_ROUTE} element={<AccountPage />} />
               </Route>
             </Route>

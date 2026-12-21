@@ -6,7 +6,7 @@ import AssignmentTurnedInOutlined from '@mui/icons-material/AssignmentTurnedInOu
 import RocketLaunchOutlined from '@mui/icons-material/RocketLaunchOutlined';
 import HubOutlined from '@mui/icons-material/HubOutlined';
 import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
-import PeopleOutlined from '@mui/icons-material/PeopleOutlined';
+import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
 import RouteOutlined from '@mui/icons-material/RouteOutlined';
 import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import CodeOutlined from '@mui/icons-material/CodeOutlined';
@@ -25,8 +25,7 @@ const DefectsPage = lazy(() => import('../pages/defects-page'));
 const InsightsPage = lazy(() => import('../pages/insights-page'));
 const IntegrationsPage = lazy(() => import('../pages/integrations-page'));
 const TraceabilityPage = lazy(() => import('../pages/traceability-page'));
-const UsersPage = lazy(() => import('../pages/users-page'));
-const AuditLogPage = lazy(() => import('../pages/audit-log-page'));
+const AdminPage = lazy(() => import('../pages/admin-page'));
 const DashboardPage = lazy(() => import('../pages/dashboard-page'));
 const RequirementsPage = lazy(() => import('../pages/requirements-page'));
 const SkillsPage = lazy(() => import('../pages/skills-page'));
@@ -50,7 +49,7 @@ const navViews: Record<NavItemKey, NavView> = {
   testScripts: { icon: CodeOutlined, page: TestScriptsPage },
   testRunner: { icon: PlayCircleOutlined, page: TestRunnerPage },
   skills: { icon: PsychologyOutlined, page: SkillsPage },
-  auditLog: { icon: ManageSearchOutlined, page: AuditLogPage },
+  auditLog: { icon: ManageSearchOutlined, page: AdminPage },
   insights: { icon: InsightsOutlined, page: InsightsPage },
   releaseReadiness: { icon: RocketLaunchOutlined, page: ReleaseReadinessPage },
   approvals: { icon: AssignmentTurnedInOutlined, page: ApprovalsPage },
@@ -58,7 +57,7 @@ const navViews: Record<NavItemKey, NavView> = {
   defects: { icon: BugReportOutlined, page: DefectsPage },
   integrations: { icon: HubOutlined, page: IntegrationsPage },
   aiActivity: { icon: SmartToyOutlined, page: AiActivityPage },
-  users: { icon: PeopleOutlined, page: UsersPage },
+  administration: { icon: AdminPanelSettingsOutlined, page: AdminPage },
 };
 
 export const navEntries: readonly NavEntry[] = NAV_ITEMS.map((item) => ({

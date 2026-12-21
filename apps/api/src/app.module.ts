@@ -4,6 +4,7 @@ import { CryptoModule } from './common/crypto/crypto.module';
 import { RequestIdMiddleware } from './common/logging/request-id.middleware';
 import { AiJobsModule } from './ai-jobs/ai-jobs.module';
 import { AuditModule } from './audit/audit.module';
+import { RbacModule } from './rbac/rbac.module';
 import { AuthModule } from './auth/auth.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { DefectsModule } from './defects/defects.module';
@@ -12,6 +13,7 @@ import { QualityModule } from './quality/quality.module';
 import { AiModule } from './ai/ai.module';
 import { IntegrationsModule } from './integrations/integrations.module';
 import { UsersModule } from './users/users.module';
+import { OrganizationModule } from './organization/organization.module';
 import { McpModule } from './mcp/mcp.module';
 import { HealthController } from './health/health.controller';
 import { ProjectsModule } from './projects/projects.module';
@@ -28,6 +30,7 @@ const ALL_ROUTES = '*';
     PrismaModule,
     CryptoModule,
     AuditModule,
+    RbacModule,
     AiJobsModule,
     AuthModule,
     ProjectsModule,
@@ -43,6 +46,7 @@ const ALL_ROUTES = '*';
     InvestigationModule,
     IntegrationsModule,
     UsersModule,
+    OrganizationModule,
     McpModule,
   ],
   controllers: [HealthController],

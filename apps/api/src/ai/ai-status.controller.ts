@@ -6,6 +6,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { errorSummary } from '../common/utils/error-summary.util';
 import { LlmService } from './llm.service';
 import { Logger } from '@nestjs/common';
+import { AnyMember } from '../auth/permissions.guard';
 
 @ApiTags(AI_CONTROLLER_PATH)
 @ApiBearerAuth()
@@ -16,6 +17,7 @@ export class AiStatusController {
 
   constructor(private readonly llm: LlmService) {}
 
+  @AnyMember()
   @Get('status')
   @ApiOperation({
     summary: 'Whether the LiteLLM gateway is configured and reachable, and which models it serves',

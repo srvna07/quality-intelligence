@@ -31,8 +31,12 @@ export class SkillExecutionService {
       });
   }
 
-  async stats(skillIds?: string[]): Promise<Map<string, SkillUsageStats>> {
-    const where = skillIds ? { skillId: { in: skillIds } } : {};
+  /** Usage counts only from the organisation's own projects, never another organisation's. */
+  async stats(organizationId: string, skillIds?: string[]): Promise<Map<string, SkillUsageStats>> {
+    const where = {
+      project: { organizationId },
+      ...(skillIds ? { skillId: { in: skillIds } } : {}),
+    };
     const [byStatus, latest] = await Promise.all([
       this.prisma.skillExecution.groupBy({
         by: ['skillId', 'status'],
@@ -64,9 +68,9 @@ export class SkillExecutionService {
     return stats.get(skillId) ?? emptyStats();
   }
 
-  async recent(skillId: string): Promise<SkillExecution[]> {
+  async recent(organizationId: string, skillId: string): Promise<SkillExecution[]> {
     const rows = await this.prisma.skillExecution.findMany({
-      where: { skillId },
+      where: { skillId, project: { organizationId } },
       orderBy: { createdAt: 'desc' },
       take: RECENT_LIMIT,
       include: { version: { select: { version: true } } },
@@ -87,11 +91,14 @@ export class SkillExecutionService {
   }
 
   /** Executions in the last 30 days, and the share of finished ones that succeeded. */
-  async recentTotals(days = 30): Promise<{ executions: number; successRate: number | null }> {
+  async recentTotals(
+    organizationId: string,
+    days = 30,
+  ): Promise<{ executions: number; successRate: number | null }> {
     const since = new Date(Date.now() - days * DAY_MS);
     const rows = await this.prisma.skillExecution.groupBy({
       by: ['status'],
-      where: { createdAt: { gte: since } },
+      where: { createdAt: { gte: since }, project: { organizationId } },
       _count: { _all: true },
     });
     const count = (status: string) => rows.find((row) => row.status === status)?._count._all ?? 0;

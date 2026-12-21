@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -15,10 +14,7 @@ import {
 import type {
   ApiToken,
   ChangePasswordInput,
-  CreateUserInput,
   CreatedApiToken,
-  ManagedUser,
-  UpdateUserInput,
 } from '@quality-intelligence/shared/types';
 import { z } from 'zod';
 import { createApiTokenInputSchema } from '@quality-intelligence/shared/types';
@@ -28,18 +24,6 @@ import { PrismaService } from '../prisma/prisma.service';
 
 const API_TOKEN_BYTES = 32;
 const API_TOKEN_PREFIX_LENGTH = 12;
-
-const toManaged = (row: User): ManagedUser => ({
-  id: row.id,
-  email: row.email,
-  firstName: row.firstName,
-  lastName: row.lastName,
-  role: row.role,
-  active: row.deletedAt === null,
-  locked: Boolean(row.lockedUntil && row.lockedUntil > new Date()),
-  lastLoginAt: row.lastLoginAt,
-  createdAt: row.createdAt,
-});
 
 const toApiToken = (row: Prisma.ApiTokenGetPayload<object>): ApiToken => ({
   id: row.id,
@@ -51,96 +35,10 @@ const toApiToken = (row: Prisma.ApiTokenGetPayload<object>): ApiToken => ({
   createdAt: row.createdAt,
 });
 
-/** User administration (admins) and each user's own password and access tokens. */
+/** Each user's own password and personal access tokens. */
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
-
-  async list(): Promise<ManagedUser[]> {
-    const rows = await this.prisma.user.findMany({
-      orderBy: [{ deletedAt: 'asc' }, { email: 'asc' }],
-    });
-    return rows.map(toManaged);
-  }
-
-  async create(input: CreateUserInput): Promise<ManagedUser> {
-    try {
-      const row = await this.prisma.user.create({
-        data: {
-          email: input.email,
-          firstName: input.firstName,
-          lastName: input.lastName,
-          role: input.role,
-          passwordHash: await bcrypt.hash(input.password, BCRYPT_SALT_ROUNDS),
-        },
-      });
-      return toManaged(row);
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ConflictException(USER_MESSAGES.emailTaken);
-      }
-      throw error;
-    }
-  }
-
-  async update(actorId: string, userId: string, input: UpdateUserInput): Promise<ManagedUser> {
-    const user = await this.find(userId);
-    if (input.role && input.role !== user.role) {
-      if (actorId === userId) throw new BadRequestException(USER_MESSAGES.cannotChangeSelf);
-      if (user.role === 'admin') await this.assertAnotherAdmin(userId);
-    }
-    return toManaged(await this.prisma.user.update({ where: { id: userId }, data: input }));
-  }
-
-  /** Deactivating signs the user out everywhere and revokes their access tokens. */
-  async deactivate(actorId: string, userId: string): Promise<ManagedUser> {
-    const user = await this.find(userId);
-    if (actorId === userId) throw new BadRequestException(USER_MESSAGES.cannotChangeSelf);
-    if (user.role === 'admin') await this.assertAnotherAdmin(userId);
-    const now = new Date();
-    const [row] = await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: userId }, data: { deletedAt: now } }),
-      this.prisma.refreshToken.updateMany({
-        where: { userId, revokedAt: null },
-        data: { revokedAt: now },
-      }),
-      this.prisma.apiToken.updateMany({
-        where: { userId, revokedAt: null },
-        data: { revokedAt: now },
-      }),
-    ]);
-    return toManaged(row);
-  }
-
-  async reactivate(userId: string): Promise<ManagedUser> {
-    await this.find(userId);
-    return toManaged(
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: { deletedAt: null, failedLoginCount: 0, lockedUntil: null },
-      }),
-    );
-  }
-
-  async resetPassword(userId: string, password: string): Promise<ManagedUser> {
-    await this.find(userId);
-    const now = new Date();
-    const [row] = await this.prisma.$transaction([
-      this.prisma.user.update({
-        where: { id: userId },
-        data: {
-          passwordHash: await bcrypt.hash(password, BCRYPT_SALT_ROUNDS),
-          failedLoginCount: 0,
-          lockedUntil: null,
-        },
-      }),
-      this.prisma.refreshToken.updateMany({
-        where: { userId, revokedAt: null },
-        data: { revokedAt: now },
-      }),
-    ]);
-    return toManaged(row);
-  }
 
   /** Changing your password ends your other sessions. */
   async changePassword(userId: string, input: ChangePasswordInput): Promise<void> {
@@ -204,12 +102,5 @@ export class UsersService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException(USER_MESSAGES.notFound);
     return user;
-  }
-
-  private async assertAnotherAdmin(userId: string): Promise<void> {
-    const admins = await this.prisma.user.count({
-      where: { role: 'admin', deletedAt: null, id: { not: userId } },
-    });
-    if (admins === 0) throw new BadRequestException(USER_MESSAGES.lastAdmin);
   }
 }

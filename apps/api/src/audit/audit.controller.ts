@@ -1,8 +1,14 @@
 import { Controller, Get, HttpStatus, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { z } from 'zod';
-import { AUDIT_CONTROLLER_PATH, PERMISSIONS } from '@quality-intelligence/shared/tokens';
-import { auditListQuerySchema, type AuditLogPage } from '@quality-intelligence/shared/types';
+import { AUDIT_CONTROLLER_PATH } from '@quality-intelligence/shared/tokens';
+import {
+  auditListQuerySchema,
+  type AuditLogPage,
+  type UserProfile,
+} from '@quality-intelligence/shared/types';
+import type { Prisma } from '@prisma/client';
+import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RequirePermission } from '../auth/permissions.guard';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -16,14 +22,23 @@ export class AuditController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get()
-  @RequirePermission(PERMISSIONS.auditRead)
+  @RequirePermission('audit-logs:view')
   @ApiOperation({ summary: 'List audit entries for create, edit and delete actions' })
   @ApiResponse({ status: HttpStatus.OK, description: 'One page of audit entries, newest first' })
   async list(
+    @CurrentUser() user: UserProfile,
     @Query(new ZodValidationPipe(auditListQuerySchema))
     query: z.output<typeof auditListQuerySchema>,
   ): Promise<AuditLogPage> {
-    const where = { projectId: query.projectId };
+    // Audit entries never cross organisations.
+    const where: Prisma.AuditLogWhereInput = {
+      organizationId: user.organization.id,
+      projectId: query.projectId,
+      userId: query.userId,
+      entityId: query.entityId,
+      action: query.action ? { contains: query.action, mode: 'insensitive' } : undefined,
+      statusCode: query.deniedOnly ? { in: [401, 403, 404] } : undefined,
+    };
     const [total, rows] = await this.prisma.$transaction([
       this.prisma.auditLog.count({ where }),
       this.prisma.auditLog.findMany({

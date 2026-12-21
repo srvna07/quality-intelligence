@@ -18,6 +18,7 @@ import { SkillsService } from '../skills/skills.service';
 import { recordSkillUses } from './llm-usage.context';
 import type { SkillUse } from './llm.types';
 import { UNTRUSTED_INPUT_POLICY, sanitizeUntrusted } from './prompt-safety';
+import { PrismaService } from '../prisma/prisma.service';
 
 const logger = new Logger('PromptSafety');
 
@@ -85,6 +86,7 @@ export class SkillPromptService {
     private readonly catalog: SkillCatalogService,
     private readonly tools: SkillToolsService,
     private readonly executions: SkillExecutionService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async load<K extends AiOutputSchemaName>(
@@ -145,12 +147,21 @@ export class SkillPromptService {
 
   private async route(stage: SkillStage, routing: SkillRoutingInput): Promise<RouteSelection[]> {
     const signals = routingSignals(routing.input);
+    const organizationId = routing.projectId
+      ? ((
+          await this.prisma.project.findUnique({
+            where: { id: routing.projectId },
+            select: { organizationId: true },
+          })
+        )?.organizationId ?? null)
+      : null;
     const outcome = routeSkills(await this.catalog.entries(), {
       stage,
       text: signals.text,
       tags: signals.tags,
       priority: signals.priority,
       projectId: routing.projectId ?? null,
+      organizationId,
     });
     if (outcome.selected.length > 0) {
       logger.log(

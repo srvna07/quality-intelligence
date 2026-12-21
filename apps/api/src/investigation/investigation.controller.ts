@@ -32,6 +32,7 @@ import {
   type ProjectContextValue,
 } from '../projects/project-context';
 import { InvestigationService } from './investigation.service';
+import { RequirePermission } from '../auth/permissions.guard';
 
 const INVESTIGATION = 'investigation';
 
@@ -45,6 +46,7 @@ export class InvestigationController {
     private readonly jobs: AiJobsService,
   ) {}
 
+  @RequirePermission('test-results:view')
   @Get(`:runId/${INVESTIGATION}`)
   @ApiOperation({ summary: 'The latest AI failure investigation of a run' })
   getLatest(
@@ -54,6 +56,7 @@ export class InvestigationController {
     return this.investigations.latest(projectId, runId).then((analysis) => ({ analysis }));
   }
 
+  @RequirePermission('test-results:view', 'ai-agents:execute')
   @Post(`:runId/${INVESTIGATION}`)
   @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.ACCEPTED)

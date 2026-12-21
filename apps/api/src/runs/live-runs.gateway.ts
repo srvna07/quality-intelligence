@@ -14,7 +14,7 @@ import type { RunEvent } from '@quality-intelligence/shared/types';
 import { getJwtOptions } from '../common/config/jwt.config';
 import { errorSummary } from '../common/utils/error-summary.util';
 import { PrismaService } from '../prisma/prisma.service';
-import { ProjectAccessService } from '../projects/project-access.service';
+import { RbacService } from '../rbac/rbac.service';
 import type { JwtPayload } from '../auth/jwt.strategy';
 import { RunEventsHub } from './run-events.hub';
 import { RunnerService } from './runner.service';
@@ -29,7 +29,7 @@ export class LiveRunsGateway implements OnGatewayConnection {
     private readonly prisma: PrismaService,
     private readonly runner: RunnerService,
     private readonly hub: RunEventsHub,
-    private readonly access: ProjectAccessService,
+    private readonly rbac: RbacService,
   ) {}
 
   async handleConnection(client: WebSocket, request: IncomingMessage): Promise<void> {
@@ -39,7 +39,9 @@ export class LiveRunsGateway implements OnGatewayConnection {
     const found = runId && user ? await this.findRun(runId) : null;
     // A live run is only streamed to members of the run's project.
     const run =
-      found && user && (await this.access.canAccess(user, found.projectId)) ? found : null;
+      found && user && (await this.rbac.can(user, 'test-runs:view', found.projectId))
+        ? found
+        : null;
     if (!run) {
       client.close(SOCKET_CLOSE_POLICY, RUN_MESSAGES.socketUnauthorized);
       return;
@@ -68,11 +70,7 @@ export class LiveRunsGateway implements OnGatewayConnection {
     try {
       const { secret, issuer } = getJwtOptions();
       const payload = await this.jwt.verifyAsync<JwtPayload>(token, { secret, issuer });
-      const user = await this.prisma.user.findFirst({
-        where: { id: payload.sub, deletedAt: null },
-        select: { id: true, role: true },
-      });
-      return user;
+      return await this.rbac.loadProfile(payload.sub);
     } catch (error) {
       this.logger.warn(`Live socket rejected (${errorSummary(error)})`);
       return null;

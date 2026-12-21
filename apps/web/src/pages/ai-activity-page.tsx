@@ -26,7 +26,6 @@ import {
   AI_JOB_KIND_LABELS,
   NAV_ACCENTS,
   NAV_LABELS,
-  PERMISSIONS,
   type AiJobKind,
   type AiJobStatus,
   type PastelKey,
@@ -81,7 +80,7 @@ export default function AiActivityPage() {
   });
   const data = jobs.data;
   const { can } = useAuthUser();
-  const canManage = can(PERMISSIONS.projectsManage);
+  const canManage = can('ai-configuration:manage');
   const [editingBudget, setEditingBudget] = useState(false);
   const [budgetValue, setBudgetValue] = useState('');
   const saveBudget = useAiAction((limit: number | null) => setAiBudget(limit), {

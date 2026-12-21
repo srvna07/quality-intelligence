@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from 'fs/promises';
 import { join, resolve } from 'path';
-import type { PrismaClient, SkillKind, UserRole } from '@prisma/client';
+import type { PrismaClient, SkillKind } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { z } from 'zod';
 import {
@@ -8,14 +8,16 @@ import {
   SHARED_SKILLS_FOLDER,
   SKILL_FILE_NAME,
   SKILL_SLUGS,
+  type PermissionKey,
+  type SystemOrgRoleKey,
 } from '@quality-intelligence/shared/tokens';
 import { emailSchema, passwordSchema, personNameSchema } from '@quality-intelligence/shared/types';
 import { BCRYPT_SALT_ROUNDS } from '../src/common/constants';
 import { parseSkillDocument } from '../src/skills/skill-document';
-
-const SEED_USER_ROLE: UserRole = 'admin';
+import { syncSystemRoles } from '../src/rbac/system-roles';
 
 const seedEnvSchema = z.object({
+  SEED_ORGANIZATION_NAME: z.string().trim().min(1).max(120).default('Default organisation'),
   SEED_USER_EMAIL: emailSchema,
   SEED_USER_PASSWORD: passwordSchema,
   SEED_USER_FIRST_NAME: personNameSchema,
@@ -76,32 +78,97 @@ export function readSeedEnv(): SeedEnv {
   return result.data;
 }
 
+/**
+ * How a seeded user joins the organisation: an owner (also a platform administrator), a
+ * system organisation role, or a custom organisation role with the given permissions.
+ */
+export type SeedMembership =
+  | { kind: 'owner' }
+  | { kind: 'system'; role: SystemOrgRoleKey }
+  | { kind: 'custom'; key: string; name: string; permissions: PermissionKey[] };
+
+/** Finds the seed organisation by name, or creates it with its system roles. */
+export async function seedOrganization(prisma: PrismaClient, name: string): Promise<string> {
+  const slug =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'default';
+  const organization = await prisma.organization.upsert({
+    where: { slug },
+    create: { name, slug },
+    update: {},
+    select: { id: true },
+  });
+  await syncSystemRoles(prisma, organization.id);
+  return organization.id;
+}
+
+async function membershipRole(
+  prisma: PrismaClient,
+  organizationId: string,
+  membership: SeedMembership,
+): Promise<string> {
+  if (membership.kind === 'custom') {
+    const role = await prisma.role.upsert({
+      where: {
+        organizationId_scope_key: { organizationId, scope: 'organization', key: membership.key },
+      },
+      create: {
+        organizationId,
+        scope: 'organization',
+        key: membership.key,
+        name: membership.name,
+        permissions: { create: membership.permissions.map((permission) => ({ permission })) },
+      },
+      update: {},
+      select: { id: true },
+    });
+    return role.id;
+  }
+  const key = membership.kind === 'owner' ? 'org-owner' : membership.role;
+  const role = await prisma.role.findUniqueOrThrow({
+    where: { organizationId_scope_key: { organizationId, scope: 'organization', key } },
+    select: { id: true },
+  });
+  return role.id;
+}
+
 export async function seedUser(
   prisma: PrismaClient,
   user: Pick<
     SeedEnv,
     'SEED_USER_EMAIL' | 'SEED_USER_PASSWORD' | 'SEED_USER_FIRST_NAME' | 'SEED_USER_LAST_NAME'
-  >,
-  role: UserRole = SEED_USER_ROLE,
-) {
+  > &
+    Partial<Pick<SeedEnv, 'SEED_ORGANIZATION_NAME'>>,
+  membership: SeedMembership = { kind: 'owner' },
+): Promise<string> {
+  const organizationId = await seedOrganization(
+    prisma,
+    user.SEED_ORGANIZATION_NAME ?? 'Default organisation',
+  );
   const existing = await prisma.user.findUnique({
     where: { email: user.SEED_USER_EMAIL },
     select: { id: true },
   });
   if (existing) {
     console.log('Seed user already exists, skipping');
-    return;
+    return existing.id;
   }
-  await prisma.user.create({
+  const roleId = await membershipRole(prisma, organizationId, membership);
+  const created = await prisma.user.create({
     data: {
       email: user.SEED_USER_EMAIL,
       passwordHash: await bcrypt.hash(user.SEED_USER_PASSWORD, BCRYPT_SALT_ROUNDS),
       firstName: user.SEED_USER_FIRST_NAME,
       lastName: user.SEED_USER_LAST_NAME,
-      role,
+      isPlatformAdmin: membership.kind === 'owner',
+      membership: { create: { organizationId, roleId } },
     },
+    select: { id: true },
   });
   console.log('Seed user created');
+  return created.id;
 }
 
 /**

@@ -17,6 +17,8 @@ export interface CatalogEntry {
   isActive: boolean;
   isProtected: boolean;
   scope: SkillScope;
+  /** Null for platform skills, which every organisation can use. */
+  organizationId: string | null;
   projectId: string | null;
   versionId: string;
   version: number;
@@ -32,6 +34,7 @@ export interface RouteContext {
   tags?: string[];
   priority?: string | null;
   projectId?: string | null;
+  organizationId?: string | null;
 }
 
 export interface RouteSelection {
@@ -130,6 +133,7 @@ const isCandidate = (entry: CatalogEntry, context: RouteContext) =>
   entry.kind === 'knowledge' &&
   entry.isActive &&
   (entry.meta.stages ?? []).includes(context.stage) &&
+  (entry.organizationId === null || entry.organizationId === context.organizationId) &&
   (entry.scope === 'shared' || (!!context.projectId && entry.projectId === context.projectId));
 
 /**

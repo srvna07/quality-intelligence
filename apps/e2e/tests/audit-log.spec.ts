@@ -13,6 +13,7 @@ import {
   test,
   uniqueName,
 } from '../support/fixtures';
+import { adminMessages } from '../../web/src/config/admin-messages';
 
 test.describe('audit log', () => {
   test('an admin sees who changed what in the project', async ({ page, seeder }) => {
@@ -39,6 +40,6 @@ test.describe('audit log', () => {
         .getByRole('link', { name: NAV_LABELS.auditLog }),
     ).toBeHidden();
     await page.goto(AUDIT_LOG_ROUTE);
-    await expect(page.getByText(messages.audit.noAccess)).toBeVisible();
+    await expect(page.getByText(adminMessages.noAccess)).toBeVisible();
   });
 });

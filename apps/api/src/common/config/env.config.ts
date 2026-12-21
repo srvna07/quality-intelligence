@@ -85,6 +85,17 @@ const envSchema = z
       .transform((value) => value || undefined)
       .pipe(z.string().url().optional()),
     GITHUB_API_URL: z.string().url().default('https://api.github.com'),
+    /** Public address of the web app, used in invitation links. Defaults to CORS_ORIGIN. */
+    APP_PUBLIC_URL: z
+      .string()
+      .trim()
+      .optional()
+      .transform((value) => value || undefined)
+      .pipe(z.string().url().optional()),
+    /** Default lifetime of an invitation link; organisations can change it in their policies. */
+    INVITATION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(72),
+    /** Timeout for SMTP connection, greeting and socket inactivity. */
+    SMTP_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
     PLAYWRIGHT_BROWSERS_PATH: absolutePath,
     RUN_ARTIFACTS_DIR: absolutePath,
     RUNNER_PYTHON: absolutePath,

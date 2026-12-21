@@ -25,6 +25,8 @@ export const AUTH_ERROR_MESSAGES = {
   invalidSession: 'Session expired, please sign in again',
   unauthenticated: 'Authentication token is missing or invalid',
   userInactive: 'User not found or inactive',
+  accountSuspended:
+    'Your account is suspended or not part of an organisation. Contact your organisation administrator.',
   accountLocked:
     'Too many failed sign-ins. This account is locked for a few minutes; try again later.',
 } as const;

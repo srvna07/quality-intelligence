@@ -30,7 +30,7 @@ export const qualityMessages = {
   },
   members: {
     title: (project: string) => `Members of ${project}`,
-    help: 'Only members can open this project and its data. Admins can open every project.',
+    help: 'Only members can open this project and its data, with the permissions of their project role. Organisation owners and administrators can open every project.',
     addLabel: 'Add a person',
     add: 'Add',
     added: 'Added to the project.',
@@ -42,7 +42,8 @@ export const qualityMessages = {
     inactive: 'deactivated',
     manage: 'Manage members',
     noAccessTitle: 'No projects yet',
-    noAccess: 'You have not been added to a project yet. Ask an admin or QA lead to add you.',
+    noAccess:
+      'You have not been added to a project yet. Ask an administrator or a project manager to add you.',
   },
   integrations: {
     subtitle:
@@ -249,33 +250,6 @@ export const qualityMessages = {
       started: 'Started',
     },
     seconds: (ms: number) => `${(ms / 1000).toFixed(1)} s`,
-  },
-  users: {
-    subtitle: 'People who can sign in, their roles and their access.',
-    loadError: 'Users could not be loaded.',
-    add: 'Add user',
-    addTitle: 'Add a user',
-    editTitle: 'Change role',
-    tableLabel: 'Users',
-    columns: {
-      name: 'Name',
-      email: 'Email',
-      role: 'Role',
-      status: 'Status',
-      lastLogin: 'Last sign-in',
-    },
-    active: 'Active',
-    inactive: 'Deactivated',
-    locked: 'Locked',
-    fields: { name: 'Full name', email: 'Email', role: 'Role', password: 'Temporary password' },
-    passwordHelper:
-      'At least 8 characters. Share it privately; they can change it after signing in.',
-    deactivate: 'Deactivate',
-    reactivate: 'Reactivate',
-    resetPassword: 'Reset password',
-    resetTitle: (name: string) => `Reset password for ${name}`,
-    saved: 'Saved.',
-    never: 'Never',
   },
   account: {
     appearanceTitle: 'Appearance',

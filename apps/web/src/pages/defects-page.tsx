@@ -32,7 +32,6 @@ import {
   INTEGRATION_PROVIDER_LABELS,
   NAV_ACCENTS,
   NAV_LABELS,
-  PERMISSIONS,
   PRIORITY_LABELS,
   REQUIREMENT_PRIORITIES,
   type DefectSeverity,
@@ -209,7 +208,7 @@ export default function DefectsPage() {
 function DefectDrawer({ defect, onClose }: { defect: Defect | null; onClose: () => void }) {
   const projectId = useAppSelector((state) => state.projectContext.projectId);
   const { can } = useAuthUser();
-  const canApprove = can(PERMISSIONS.reviewApprove);
+  const canApprove = can('defects:approve');
   const defectsKey = qualityKeys.defects(projectId);
   const [duplicates, setDuplicates] = useState<DuplicateReport | null>(null);
   const [mode, setMode] = useState<'raise' | 'link' | null>(null);

@@ -8,6 +8,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import MenuOpen from '@mui/icons-material/MenuOpen';
 import MenuIcon from '@mui/icons-material/Menu';
 import { QiLoader } from '../qi-loader';
+import { ProjectAccessSync } from '../project-access-sync';
 import { messages } from '../../config/messages';
 import { AppBreadcrumbs } from './app-breadcrumbs';
 import { AppSidebar } from './app-sidebar';
@@ -23,6 +24,7 @@ export function AppLayout() {
 
   return (
     <Box sx={layoutRootSx}>
+      <ProjectAccessSync />
       <AppTopBar
         leading={
           !isSmallScreen && (

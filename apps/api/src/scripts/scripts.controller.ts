@@ -16,7 +16,6 @@ import {
   SCRIPT_MESSAGES,
   TEST_SCRIPT_ENDPOINTS,
   TEST_SCRIPTS_CONTROLLER_PATH,
-  PERMISSIONS,
 } from '@quality-intelligence/shared/tokens';
 import {
   generateScriptInputSchema,
@@ -65,6 +64,7 @@ export class ScriptsController {
     private readonly jobs: AiJobsService,
   ) {}
 
+  @RequirePermission('test-scripts:view')
   @Get()
   @ApiOperation({ summary: 'List test scripts for the selected project' })
   @ApiResponse({ status: HttpStatus.OK, type: [TestScriptSummaryDto] })
@@ -72,6 +72,7 @@ export class ScriptsController {
     return this.scripts.list(projectId);
   }
 
+  @RequirePermission('test-scripts:create', 'ai-workflows:execute')
   @Post(TEST_SCRIPT_ENDPOINTS.generate)
   @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.ACCEPTED)
@@ -94,6 +95,7 @@ export class ScriptsController {
     );
   }
 
+  @RequirePermission('test-scripts:view')
   @Get(':scriptId')
   @ApiOperation({ summary: 'Get a script with its current code' })
   @ApiResponse({ status: HttpStatus.OK, type: TestScriptDetailDto })
@@ -104,6 +106,7 @@ export class ScriptsController {
     return this.scripts.get(projectId, scriptId);
   }
 
+  @RequirePermission('test-scripts:view')
   @Get(`:scriptId/${TEST_SCRIPT_ENDPOINTS.versions}`)
   @ApiOperation({ summary: 'List script versions, newest first' })
   @ApiResponse({ status: HttpStatus.OK, type: [TestScriptVersionDto] })
@@ -114,6 +117,7 @@ export class ScriptsController {
     return this.scripts.versions(projectId, scriptId);
   }
 
+  @RequirePermission('test-scripts:edit')
   @Post(`:scriptId/${TEST_SCRIPT_ENDPOINTS.versions}`)
   @ApiOperation({ summary: 'Save a manual edit as a new version' })
   @ApiBody({ type: ScriptVersionInputDto })
@@ -126,6 +130,7 @@ export class ScriptsController {
     return this.scripts.saveVersion(projectId, scriptId, data);
   }
 
+  @RequirePermission('test-scripts:edit', 'ai-workflows:execute')
   @Post(`:scriptId/${TEST_SCRIPT_ENDPOINTS.heal}`)
   @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.ACCEPTED)
@@ -146,6 +151,7 @@ export class ScriptsController {
     );
   }
 
+  @RequirePermission('test-scripts:view')
   @Get(`:scriptId/${healing}`)
   @ApiOperation({ summary: 'List healing proposals for a script' })
   @ApiResponse({ status: HttpStatus.OK, type: [HealingProposalDto] })
@@ -156,7 +162,7 @@ export class ScriptsController {
     return this.scripts.proposals(projectId, scriptId);
   }
 
-  @RequirePermission(PERMISSIONS.reviewApprove)
+  @RequirePermission('test-scripts:approve')
   @Post(`:scriptId/${healing}/:proposalId/${approve}`)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Apply a healing proposal as a new script version' })
@@ -170,7 +176,7 @@ export class ScriptsController {
     return this.scripts.approveProposal(projectId, scriptId, proposalId);
   }
 
-  @RequirePermission(PERMISSIONS.reviewApprove)
+  @RequirePermission('test-scripts:approve')
   @Post(`:scriptId/${healing}/:proposalId/${reject}`)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reject a healing proposal' })

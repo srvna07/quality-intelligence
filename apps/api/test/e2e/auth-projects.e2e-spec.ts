@@ -6,7 +6,13 @@ import {
   PROJECT_API_ROUTES,
   REFRESH_COOKIE_NAME,
 } from '@quality-intelligence/shared/tokens';
-import { bearer, closeTestContext, createTestContext, type TestContext } from '../helpers/app';
+import {
+  addProjectMembers,
+  bearer,
+  closeTestContext,
+  createTestContext,
+  type TestContext,
+} from '../helpers/app';
 import { TEST_PASSWORD, TEST_USERS } from '../helpers/database';
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000';
@@ -53,7 +59,13 @@ describe('auth, projects, health and audit', () => {
         .get(API_ROUTES.auth.me)
         .set(bearer(login.body.accessToken))
         .expect(200);
-      expect(me.body).toMatchObject({ email: TEST_USERS.qa_lead, role: 'qa_lead' });
+      expect(me.body).toMatchObject({
+        email: TEST_USERS.qa_lead,
+        orgRole: { key: 'lead', name: 'Lead' },
+        isPlatformAdmin: false,
+      });
+      expect(me.body.permissions).toEqual(expect.arrayContaining(['projects:create']));
+      expect(me.body.permissions).not.toContain('employees:invite');
       expect(me.body.passwordHash).toBeUndefined();
 
       const refreshed = await ctx
@@ -163,11 +175,17 @@ describe('auth, projects, health and audit', () => {
       const tester = await ctx.prisma.user.findUniqueOrThrow({
         where: { email: 'tester@qi.test' },
       });
+      const roles = await ctx
+        .http()
+        .get(PROJECT_API_ROUTES.roles(projectId))
+        .set(bearer(ctx.tokens.qa_lead))
+        .expect(200);
+      const engineer = roles.body.find((role: { key: string }) => role.key === 'qa-engineer');
       await ctx
         .http()
         .post(PROJECT_API_ROUTES.members(projectId))
         .set(bearer(ctx.tokens.qa_lead))
-        .send({ userId: tester.id })
+        .send({ userIds: [tester.id], roleId: engineer.id })
         .expect(201);
       const list = await ctx
         .http()
@@ -229,11 +247,24 @@ describe('auth, projects, health and audit', () => {
         .set(bearer(ctx.tokens.tester))
         .send({ name: 'x' })
         .expect(403);
+      // A QA lead cannot delete a project; its Project Administrator (the creator) can.
+      const other = await ctx
+        .http()
+        .post(PROJECT_API_ROUTES.list)
+        .set(bearer(ctx.tokens.admin))
+        .send({ ...projectBody, name: 'Owned by admin' })
+        .expect(201);
+      await addProjectMembers(ctx, other.body.id);
       await ctx
         .http()
-        .delete(PROJECT_API_ROUTES.detail(projectId))
+        .delete(PROJECT_API_ROUTES.detail(other.body.id))
         .set(bearer(ctx.tokens.qa_lead))
         .expect(403);
+      await ctx
+        .http()
+        .delete(PROJECT_API_ROUTES.detail(other.body.id))
+        .set(bearer(ctx.tokens.admin))
+        .expect(204);
     });
 
     it('returns 401 without a token and 404 for unknown ids', async () => {

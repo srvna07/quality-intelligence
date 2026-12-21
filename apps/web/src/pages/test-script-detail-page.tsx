@@ -12,7 +12,6 @@ import Typography from '@mui/material/Typography';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import PlayArrow from '@mui/icons-material/PlayArrow';
 import {
-  PERMISSIONS,
   SCRIPT_SOURCE_ACCENTS,
   SCRIPT_SOURCE_LABELS,
   TEST_SCRIPTS_ROUTE,
@@ -57,7 +56,7 @@ export default function TestScriptDetailPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { can } = useAuthUser();
-  const canReview = can(PERMISSIONS.reviewApprove);
+  const canReview = can('test-scripts:approve');
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useState<ScriptTab>(
     SCRIPT_TABS.find((value) => value === searchParams.get(SCRIPT_TAB_PARAM)) ?? 'code',

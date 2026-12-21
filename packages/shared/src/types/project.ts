@@ -8,7 +8,7 @@ import {
   PROJECT_NAME_MAX_LENGTH,
   URL_MAX_LENGTH,
 } from '../tokens/projects';
-import { USER_ROLES } from '../tokens/roles';
+import { PROJECT_KEY_PATTERN, PROJECT_STATUSES } from '../tokens/rbac';
 
 const DOMAIN_PATTERN = /^(?!-)[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
 
@@ -58,6 +58,19 @@ export const projectInputSchema = z.object({
     .max(PROJECT_NAME_MAX_LENGTH, PROJECT_MESSAGES.nameTooLong),
   domain: projectDomainSchema,
   description: optionalText(PROJECT_DESCRIPTION_MAX_LENGTH, PROJECT_MESSAGES.descriptionTooLong),
+  key: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine(
+      (value) => value === '' || PROJECT_KEY_PATTERN.test(value),
+      PROJECT_MESSAGES.keyInvalid,
+    )
+    .transform((value) => value || null)
+    .nullable()
+    .optional(),
+  status: z.enum(PROJECT_STATUSES).optional(),
+  ownerId: z.string().uuid().nullable().optional(),
 });
 export type ProjectInput = z.input<typeof projectInputSchema>;
 export type ProjectData = z.output<typeof projectInputSchema>;
@@ -101,6 +114,11 @@ export const projectSchema = z.object({
   slug: z.string(),
   domain: z.string().nullable(),
   description: z.string().nullable(),
+  key: z.string().nullable(),
+  status: z.enum(PROJECT_STATUSES),
+  organizationId: z.string().uuid(),
+  owner: z.object({ id: z.string().uuid(), name: z.string(), email: z.string() }).nullable(),
+  memberCount: z.number().int(),
   environments: z.array(environmentSchema),
 });
 export type Project = z.infer<typeof projectSchema>;
@@ -118,11 +136,41 @@ export const projectMemberSchema = z.object({
   email: z.string(),
   firstName: z.string(),
   lastName: z.string(),
-  role: z.enum(USER_ROLES),
+  role: z.object({ id: z.string().uuid(), key: z.string(), name: z.string() }),
   active: z.boolean(),
   addedAt: z.coerce.date(),
 });
 export type ProjectMember = z.infer<typeof projectMemberSchema>;
 
-export const addProjectMemberInputSchema = z.object({ userId: z.string().uuid() });
-export type AddProjectMemberInput = z.infer<typeof addProjectMemberInputSchema>;
+/** People who could be added: employees of the organisation who are not members yet. */
+export const projectCandidateSchema = z.object({
+  userId: z.string().uuid(),
+  email: z.string(),
+  firstName: z.string(),
+  lastName: z.string(),
+  department: z.string().nullable(),
+  designation: z.string().nullable(),
+});
+export type ProjectCandidate = z.infer<typeof projectCandidateSchema>;
+
+export const addProjectMembersInputSchema = z.object({
+  userIds: z
+    .array(z.string().uuid())
+    .min(1, 'Pick at least one person')
+    .max(50)
+    .refine((ids) => new Set(ids).size === ids.length, 'Each person can only be listed once'),
+  roleId: z.string().uuid(),
+});
+export type AddProjectMembersInput = z.infer<typeof addProjectMembersInputSchema>;
+
+export const updateProjectMemberInputSchema = z.object({ roleId: z.string().uuid() });
+export type UpdateProjectMemberInput = z.infer<typeof updateProjectMemberInputSchema>;
+
+/** The signed-in user's access to one project. */
+export const projectAccessSchema = z.object({
+  projectId: z.string().uuid(),
+  role: z.object({ id: z.string().uuid(), key: z.string(), name: z.string() }).nullable(),
+  viaOrganization: z.boolean(),
+  permissions: z.array(z.string()),
+});
+export type ProjectAccess = z.infer<typeof projectAccessSchema>;

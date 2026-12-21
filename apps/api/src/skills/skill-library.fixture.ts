@@ -23,6 +23,7 @@ export function loadLibrary(): CatalogEntry[] {
         isActive: true,
         isProtected: true,
         scope: 'shared',
+        organizationId: null,
         projectId: null,
         versionId: `version-${slug}`,
         version: 1,

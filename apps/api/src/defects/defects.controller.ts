@@ -13,11 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { z } from 'zod';
-import {
-  DEFECTS_CONTROLLER_PATH,
-  PERMISSIONS,
-  QUALITY_MESSAGES,
-} from '@quality-intelligence/shared/tokens';
+import { DEFECTS_CONTROLLER_PATH, QUALITY_MESSAGES } from '@quality-intelligence/shared/tokens';
 import {
   defectInputSchema,
   defectListQuerySchema,
@@ -46,6 +42,7 @@ import { DefectsService } from './defects.service';
 export class DefectsController {
   constructor(private readonly defects: DefectsService) {}
 
+  @RequirePermission('defects:view')
   @Get()
   @ApiOperation({ summary: 'List defects, newest first, optionally by status or severity' })
   list(
@@ -56,6 +53,7 @@ export class DefectsController {
     return this.defects.list(projectId, query);
   }
 
+  @RequirePermission('defects:create')
   @Post()
   @ApiOperation({ summary: 'Raise a defect by hand; it starts open' })
   @ApiResponse({ status: HttpStatus.CREATED })
@@ -67,6 +65,7 @@ export class DefectsController {
     return this.defects.create(projectId, data, user.id);
   }
 
+  @RequirePermission('defects:view')
   @Get(':defectId')
   @ApiOperation({ summary: 'Get a defect' })
   get(
@@ -76,6 +75,7 @@ export class DefectsController {
     return this.defects.get(projectId, defectId);
   }
 
+  @RequirePermission('defects:edit')
   @Patch(':defectId')
   @ApiOperation({ summary: 'Edit a defect' })
   update(
@@ -86,9 +86,9 @@ export class DefectsController {
     return this.defects.update(projectId, defectId, data);
   }
 
+  @RequirePermission('defects:approve')
   @Post(':defectId/status')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission(PERMISSIONS.reviewApprove)
   @ApiOperation({
     summary: 'Confirm, dismiss, resolve or reopen a defect (QA lead or admin)',
   })

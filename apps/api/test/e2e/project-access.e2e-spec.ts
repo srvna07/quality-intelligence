@@ -26,6 +26,7 @@ describe('project access control', () => {
   let hidden: CreatedProject;
   let shared: CreatedProject;
   let testerId: string;
+  let engineerRoleId: string;
 
   const createProject = async (token: string, name: string): Promise<CreatedProject> => {
     const response = await ctx
@@ -45,6 +46,9 @@ describe('project access control', () => {
     hidden = await createProject(ctx.tokens.admin, 'Payroll');
     shared = await createProject(ctx.tokens.admin, 'Storefront');
     await addProjectMembers(ctx, shared.id);
+    engineerRoleId = (
+      await ctx.prisma.role.findFirstOrThrow({ where: { key: 'qa-engineer', scope: 'project' } })
+    ).id;
     await ctx.prisma.requirement.create({
       data: { projectId: hidden.id, title: 'Confidential payroll rule' },
     });
@@ -108,17 +112,18 @@ describe('project access control', () => {
     const emails = candidates.body.map((member: { email: string }) => member.email);
     expect(emails).toContain('tester@qi.test');
     expect(emails).not.toContain('lead@qi.test');
+    // Not a member yet: the project does not exist for the tester.
     await ctx
       .http()
       .get(PROJECT_API_ROUTES.memberCandidates(own.id))
       .set(bearer(ctx.tokens.tester))
-      .expect(403);
+      .expect(404);
 
     const added = await ctx
       .http()
       .post(PROJECT_API_ROUTES.members(own.id))
       .set(bearer(ctx.tokens.qa_lead))
-      .send({ userId: testerId })
+      .send({ userIds: [testerId], roleId: engineerRoleId })
       .expect(201);
     expect(added.body.map((member: { email: string }) => member.email)).toContain('tester@qi.test');
     await ctx
@@ -130,7 +135,7 @@ describe('project access control', () => {
       .http()
       .post(PROJECT_API_ROUTES.members(own.id))
       .set(bearer(ctx.tokens.qa_lead))
-      .send({ userId: testerId })
+      .send({ userIds: [testerId], roleId: engineerRoleId })
       .expect(409);
 
     // Testers cannot add people, and leads cannot reach projects they are not in.
@@ -138,13 +143,13 @@ describe('project access control', () => {
       .http()
       .post(PROJECT_API_ROUTES.members(own.id))
       .set(bearer(ctx.tokens.tester))
-      .send({ userId: testerId })
+      .send({ userIds: [testerId], roleId: engineerRoleId })
       .expect(403);
     await ctx
       .http()
       .post(PROJECT_API_ROUTES.members(hidden.id))
       .set(bearer(ctx.tokens.qa_lead))
-      .send({ userId: testerId })
+      .send({ userIds: [testerId], roleId: engineerRoleId })
       .expect(404);
 
     await ctx

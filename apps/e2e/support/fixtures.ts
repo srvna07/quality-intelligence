@@ -17,13 +17,15 @@ import {
 import type {
   AiJob,
   Project,
+  ProjectCandidate,
+  Role,
   Requirement,
   TestCase,
   TestScenario,
   TestScriptDetail,
 } from '@quality-intelligence/shared/types';
 import { messages } from '../../web/src/config/messages';
-import { TEST_PASSWORD, TEST_USERS } from '../../api/test/helpers/test-users';
+import { TEST_PASSWORD, TEST_PROJECT_ROLES, TEST_USERS } from '../../api/test/helpers/test-users';
 import { E2E_API_URL, E2E_WEB_URL } from './env';
 
 export type TestRole = keyof typeof TEST_USERS;
@@ -70,7 +72,8 @@ export class ApiSeeder {
     this.token = (await response.json()).accessToken;
   }
 
-  async createProject(name: string): Promise<Project> {
+  /** Creates a project; the QA lead and tester join it with their usual project roles. */
+  async createProject(name: string, members: TestRole[] = ['qa_lead', 'tester']): Promise<Project> {
     const response = await this.request.post(`${E2E_API_URL}${PROJECT_API_ROUTES.list}`, {
       headers: { Authorization: `Bearer ${this.token}` },
       data: {
@@ -80,7 +83,30 @@ export class ApiSeeder {
       },
     });
     expect(response.ok()).toBeTruthy();
-    return response.json();
+    const project: Project = await response.json();
+    for (const member of members) await this.addMember(project, member);
+    return project;
+  }
+
+  async addMember(project: Project, member: TestRole) {
+    const headers = { Authorization: `Bearer ${this.token}` };
+    const roles: Role[] = await (
+      await this.request.get(`${E2E_API_URL}${PROJECT_API_ROUTES.roles(project.id)}`, { headers })
+    ).json();
+    const candidates: ProjectCandidate[] = await (
+      await this.request.get(`${E2E_API_URL}${PROJECT_API_ROUTES.memberCandidates(project.id)}`, {
+        headers,
+        params: { search: TEST_USERS[member] },
+      })
+    ).json();
+    const role = roles.find((entry) => entry.key === TEST_PROJECT_ROLES[member]);
+    const candidate = candidates.find((entry) => entry.email === TEST_USERS[member]);
+    expect(role && candidate, `${member} can join ${project.name}`).toBeTruthy();
+    const response = await this.request.post(
+      `${E2E_API_URL}${PROJECT_API_ROUTES.members(project.id)}`,
+      { headers, data: { userIds: [candidate!.userId], roleId: role!.id } },
+    );
+    expect(response.ok(), await response.text()).toBeTruthy();
   }
 
   private contextHeaders(project: Project) {

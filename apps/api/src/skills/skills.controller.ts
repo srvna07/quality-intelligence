@@ -15,7 +15,6 @@ import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nes
 import type { Request } from 'express';
 import { z } from 'zod';
 import {
-  PERMISSIONS,
   PROJECT_CONTEXT_HEADERS,
   PROJECT_MESSAGES,
   SKILL_ENDPOINTS,
@@ -80,6 +79,7 @@ export class SkillsController {
     private readonly access: ProjectAccessService,
   ) {}
 
+  @RequirePermission('skills:view')
   @Get()
   @ApiOperation({ summary: 'List shared skills and the selected project’s skills' })
   @ApiResponse({ status: HttpStatus.OK, type: [SkillSummaryDto] })
@@ -87,6 +87,7 @@ export class SkillsController {
     return this.skills.list(await this.viewer(user, request));
   }
 
+  @RequirePermission('skills:view')
   @Get(SKILL_ENDPOINTS.dashboard)
   @ApiOperation({ summary: 'Counts, usage and the skills that need attention' })
   async dashboard(
@@ -96,6 +97,7 @@ export class SkillsController {
     return this.skills.dashboard(await this.viewer(user, request));
   }
 
+  @RequirePermission('skills:view')
   @Get(SKILL_ENDPOINTS.tools)
   @ApiOperation({ summary: 'Testing tools skills can use, and whether each is available' })
   @ApiResponse({ status: HttpStatus.OK, type: [SkillToolAvailabilityDto] })
@@ -103,6 +105,7 @@ export class SkillsController {
     return this.tools.list();
   }
 
+  @RequirePermission('skills:view')
   @Get(SKILL_ENDPOINTS.evaluation)
   @ApiOperation({ summary: 'Run every skill’s routing samples and report misses' })
   async evaluation(
@@ -112,12 +115,14 @@ export class SkillsController {
     return this.skills.evaluation(await this.viewer(user, request));
   }
 
+  @RequirePermission('skills:view')
   @Get(SKILL_ENDPOINTS.export)
   @ApiOperation({ summary: 'Export every visible skill as SKILL.md content' })
   async exportAll(@CurrentUser() user: UserProfile, @Req() request: Request): Promise<SkillExport> {
     return this.skills.exportAll(await this.viewer(user, request));
   }
 
+  @RequirePermission('skills:view')
   @Post(SKILL_ENDPOINTS.route)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Preview which skills an AI step would load for an input' })
@@ -131,7 +136,7 @@ export class SkillsController {
     return this.skills.route(await this.viewer(user, request), body);
   }
 
-  @RequirePermission(PERMISSIONS.skillsManage)
+  @RequirePermission('skills:create')
   @Post()
   @ApiOperation({ summary: 'Create a custom knowledge skill (shared or for this project)' })
   @ApiBody({ type: SkillCreateDto })
@@ -144,7 +149,7 @@ export class SkillsController {
     return this.skills.create(await this.viewer(user, request), body);
   }
 
-  @RequirePermission(PERMISSIONS.skillsManage)
+  @RequirePermission('skills:create')
   @Post(SKILL_ENDPOINTS.import)
   @ApiOperation({ summary: 'Import a SKILL.md file; it waits for an admin to review it' })
   @ApiBody({ type: SkillCreateDto })
@@ -157,6 +162,7 @@ export class SkillsController {
     return this.skills.create(await this.viewer(user, request), body, true);
   }
 
+  @RequirePermission('skills:view')
   @Get(':skillId')
   @ApiOperation({ summary: 'Get a skill with its content, tools and dependencies' })
   @ApiResponse({ status: HttpStatus.OK, type: SkillDetailDto })
@@ -168,6 +174,7 @@ export class SkillsController {
     return this.skills.get(await this.viewer(user, request), skillId);
   }
 
+  @RequirePermission('skills:view')
   @Get(`:skillId/${SKILL_ENDPOINTS.versions}`)
   @ApiOperation({ summary: 'List every version of a skill, newest first' })
   @ApiResponse({ status: HttpStatus.OK, type: [SkillVersionDto] })
@@ -179,6 +186,7 @@ export class SkillsController {
     return this.skills.versions(await this.viewer(user, request), skillId);
   }
 
+  @RequirePermission('skills:view')
   @Get(`:skillId/${SKILL_ENDPOINTS.usage}`)
   @ApiOperation({ summary: 'Execution statistics and recent executions of a skill' })
   async usage(
@@ -189,6 +197,7 @@ export class SkillsController {
     return this.skills.usage(await this.viewer(user, request), skillId);
   }
 
+  @RequirePermission('skills:view')
   @Get(`:skillId/${SKILL_ENDPOINTS.quality}`)
   @ApiOperation({
     summary: 'Quality score, missing sections, content findings and routing samples',
@@ -201,6 +210,7 @@ export class SkillsController {
     return this.skills.quality(await this.viewer(user, request), skillId);
   }
 
+  @RequirePermission('skills:view')
   @Get(`:skillId/${SKILL_ENDPOINTS.export}`)
   @ApiOperation({ summary: 'Export one skill as SKILL.md content' })
   async export(
@@ -211,7 +221,7 @@ export class SkillsController {
     return this.skills.export(await this.viewer(user, request), skillId);
   }
 
-  @RequirePermission(PERMISSIONS.skillsManage)
+  @RequirePermission('skills:edit')
   @Post(`:skillId/${SKILL_ENDPOINTS.versions}`)
   @ApiOperation({
     summary: 'Save an edit as a new version. Non-admin edits to shared skills wait for review.',
@@ -228,7 +238,7 @@ export class SkillsController {
     return this.skills.createVersion(await this.viewer(user, request), skillId, data);
   }
 
-  @RequirePermission(PERMISSIONS.skillsManage)
+  @RequirePermission('skills:approve')
   @Post(`:skillId/${SKILL_ENDPOINTS.versions}/:versionId/${SKILL_ENDPOINTS.approve}`)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Approve a version waiting for review and make it active (admins)' })
@@ -245,7 +255,7 @@ export class SkillsController {
     return this.skills.review(viewer, skillId, versionId, 'approved', body.note ?? null);
   }
 
-  @RequirePermission(PERMISSIONS.skillsManage)
+  @RequirePermission('skills:approve')
   @Post(`:skillId/${SKILL_ENDPOINTS.versions}/:versionId/${SKILL_ENDPOINTS.reject}`)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reject a version waiting for review (admins)' })
@@ -262,7 +272,7 @@ export class SkillsController {
     return this.skills.review(viewer, skillId, versionId, 'rejected', body.note ?? null);
   }
 
-  @RequirePermission(PERMISSIONS.skillsManage)
+  @RequirePermission('skills:edit')
   @Post(`:skillId/${SKILL_ENDPOINTS.activate}`)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Activate a skill so AI steps use it' })
@@ -275,7 +285,7 @@ export class SkillsController {
     return this.skills.setActive(await this.viewer(user, request), skillId, true);
   }
 
-  @RequirePermission(PERMISSIONS.skillsManage)
+  @RequirePermission('skills:delete')
   @Post(`:skillId/${SKILL_ENDPOINTS.deactivate}`)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Deactivate a skill; platform skills need an admin' })
@@ -288,7 +298,7 @@ export class SkillsController {
     return this.skills.setActive(await this.viewer(user, request), skillId, false);
   }
 
-  @RequirePermission(PERMISSIONS.skillsManage)
+  @RequirePermission('skills:edit')
   @Post(`:skillId/${SKILL_ENDPOINTS.rollback}`)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Make an earlier approved version the active one' })

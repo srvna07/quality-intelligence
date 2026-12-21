@@ -6,7 +6,7 @@ import Button from '@mui/material/Button';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import Add from '@mui/icons-material/Add';
-import { DASHBOARD_ROUTE, PASTEL_KEYS, PERMISSIONS } from '@quality-intelligence/shared/tokens';
+import { DASHBOARD_ROUTE, PASTEL_KEYS } from '@quality-intelligence/shared/tokens';
 import type { Environment, Project } from '@quality-intelligence/shared/types';
 import { EmptyStateCard } from '../components/empty-state-card';
 import { AppTopBar } from '../components/layout/app-top-bar';
@@ -46,8 +46,7 @@ export default function SelectProjectPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { can } = useAuthUser();
-  const canManage = can(PERMISSIONS.projectsManage);
-  const canDelete = can(PERMISSIONS.projectsDelete);
+  const canManage = can('projects:create');
   const selectedEnvironmentId = useAppSelector((state) => state.projectContext.environmentId);
   const [projectDialog, setProjectDialog] = useState<ProjectDialogState | null>(null);
   const [environmentDialog, setEnvironmentDialog] = useState<EnvironmentDialogState | null>(null);
@@ -126,8 +125,6 @@ export default function SelectProjectPage() {
                 onEditEnvironment={(environment) => setEnvironmentDialog({ project, environment })}
                 onDelete={() => setDeleteTarget({ kind: 'project', project })}
                 onManageMembers={() => setMembersProject(project)}
-                canManage={canManage}
-                canDelete={canDelete}
                 onDeleteEnvironment={(environment) =>
                   setDeleteTarget({ kind: 'environment', project, environment })
                 }

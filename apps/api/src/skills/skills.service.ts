@@ -74,6 +74,7 @@ const skillSelect = {
   isActive: true,
   isProtected: true,
   scope: true,
+  organizationId: true,
   projectId: true,
   activeVersionId: true,
   updatedAt: true,
@@ -115,7 +116,14 @@ const toVersion = (row: VersionRow): SkillVersion => ({
 const agentsFor = (stages: SkillStage[]) =>
   SKILL_AGENTS.filter((agent) => SKILL_AGENT_STAGES[agent].some((stage) => stages.includes(stage)));
 
-const isAdmin = (user: UserProfile) => user.role === 'admin';
+/**
+ * Platform skills (no organisation) are shared by every organisation, so only platform admins
+ * may change them. An organisation's own skills are changed by its members with the matching
+ * skills permission; skills:approve is what lets an edit go live without review.
+ */
+const canApprove = (user: UserProfile, organizationId: string | null) =>
+  user.permissions.includes('skills:approve') &&
+  (organizationId === null ? user.isPlatformAdmin : organizationId === user.organization.id);
 
 @Injectable()
 export class SkillsService {
@@ -136,8 +144,14 @@ export class SkillsService {
     });
     const [entries, stats, pending] = await Promise.all([
       this.catalog.entries(),
-      this.executions.stats(rows.map((row) => row.id)),
-      this.pendingSkillIds(rows.map((row) => row.id)),
+      this.executions.stats(
+        viewer.user.organization.id,
+        rows.map((row) => row.id),
+      ),
+      this.pendingSkillIds(
+        viewer,
+        rows.map((row) => row.id),
+      ),
     ]);
     return rows.map((row) => {
       const entry = this.entryFor(row, entries);
@@ -149,8 +163,8 @@ export class SkillsService {
     const row = await this.findRow(viewer, skillId);
     const [entries, stats, pending, toolMap] = await Promise.all([
       this.catalog.entries(),
-      this.executions.stats([row.id]),
-      this.pendingSkillIds([row.id]),
+      this.executions.stats(viewer.user.organization.id, [row.id]),
+      this.pendingSkillIds(viewer, [row.id]),
       this.tools.statusMap(),
     ]);
     const entry = this.entryFor(row, entries);
@@ -187,7 +201,7 @@ export class SkillsService {
   async versions(viewer: SkillViewer, skillId: string): Promise<SkillVersion[]> {
     await this.findRow(viewer, skillId);
     const rows = await this.prisma.skillVersion.findMany({
-      where: { skillId },
+      where: { AND: [{ skillId }, this.versionsVisible(viewer)] },
       orderBy: { version: 'desc' },
       include: versionInclude,
     });
@@ -197,8 +211,8 @@ export class SkillsService {
   async usage(viewer: SkillViewer, skillId: string): Promise<SkillUsage> {
     const row = await this.findRow(viewer, skillId);
     const [stats, recent] = await Promise.all([
-      this.executions.stats([row.id]),
-      this.executions.recent(row.id),
+      this.executions.stats(viewer.user.organization.id, [row.id]),
+      this.executions.recent(viewer.user.organization.id, row.id),
     ]);
     return { stats: this.executions.statsFor(stats, row.id), recent };
   }
@@ -213,7 +227,7 @@ export class SkillsService {
 
   async dashboard(viewer: SkillViewer): Promise<SkillDashboard> {
     const summaries = await this.list(viewer);
-    const totals = await this.executions.recentTotals();
+    const totals = await this.executions.recentTotals(viewer.user.organization.id);
     const needsReview = summaries.flatMap((skill) => {
       if (skill.pendingReview)
         return [{ id: skill.id, name: skill.name, reason: 'A version is waiting for review' }];
@@ -269,6 +283,7 @@ export class SkillsService {
       tags: request.tags,
       priority: request.priority ?? null,
       projectId: viewer.projectId,
+      organizationId: viewer.user.organization.id,
     });
     return {
       stage: request.stage,
@@ -365,7 +380,9 @@ export class SkillsService {
     ) {
       throw new BadRequestException(SKILL_MESSAGES.projectRequired);
     }
-    const reviewed = !imported && (data.scope === 'project' || isAdmin(viewer.user));
+    const reviewed =
+      !imported &&
+      (data.scope === 'project' || canApprove(viewer.user, viewer.user.organization.id));
     const slug = await this.uniqueSlug(document.frontmatter.name);
     const skill = await this.prisma.$transaction(async (tx) => {
       const created = await tx.skill.create({
@@ -375,6 +392,7 @@ export class SkillsService {
           name: document.frontmatter.name,
           description: document.frontmatter.description,
           scope: data.scope,
+          organizationId: viewer.user.organization.id,
           projectId: data.scope === 'project' ? viewer.projectId : null,
         },
       });
@@ -448,8 +466,10 @@ export class SkillsService {
     decision: 'approved' | 'rejected',
     note: string | null,
   ): Promise<SkillDetail> {
-    if (!isAdmin(viewer.user)) throw new ForbiddenException(SKILL_MESSAGES.sharedForbidden);
-    await this.findRow(viewer, skillId);
+    const row = await this.findRow(viewer, skillId);
+    if (!canApprove(viewer.user, row.organizationId)) {
+      throw new ForbiddenException(SKILL_MESSAGES.sharedForbidden);
+    }
     const version = await this.prisma.skillVersion.findFirst({ where: { id: versionId, skillId } });
     if (!version) throw new NotFoundException(SKILL_MESSAGES.versionNotFound);
     if (version.status !== 'pending_review')
@@ -484,7 +504,8 @@ export class SkillsService {
   async setActive(viewer: SkillViewer, skillId: string, isActive: boolean): Promise<SkillDetail> {
     const row = await this.findRow(viewer, skillId);
     // Switching a platform skill off stops the AI steps that need it, so only admins may.
-    if (row.isProtected && !isActive && !isAdmin(viewer.user)) {
+    this.assertCanChange(viewer, row);
+    if (row.isProtected && !isActive && !canApprove(viewer.user, row.organizationId)) {
       throw new ForbiddenException(SKILL_MESSAGES.sharedForbidden);
     }
     await this.prisma.skill.update({ where: { id: skillId }, data: { isActive } });
@@ -498,6 +519,7 @@ export class SkillsService {
       where: { id: versionId, skillId, status: 'approved' },
     });
     if (!version) throw new NotFoundException(SKILL_MESSAGES.versionNotFound);
+    this.assertCanChange(viewer, row);
     if (this.needsReview(viewer, row)) throw new ForbiddenException(SKILL_MESSAGES.sharedForbidden);
     const frontmatter = this.parse(version.content).frontmatter;
     await this.prisma.skill.update({
@@ -588,6 +610,7 @@ export class SkillsService {
         isActive: row.isActive,
         isProtected: row.isProtected,
         scope: row.scope,
+        organizationId: row.organizationId,
         projectId: row.projectId,
         versionId: version.id,
         version: version.version,
@@ -634,28 +657,73 @@ export class SkillsService {
     };
   }
 
-  private async pendingSkillIds(skillIds: string[]): Promise<Set<string>> {
+  private async pendingSkillIds(viewer: SkillViewer, skillIds: string[]): Promise<Set<string>> {
     const rows = await this.prisma.skillVersion.findMany({
-      where: { skillId: { in: skillIds }, status: 'pending_review' },
+      where: {
+        AND: [
+          { skillId: { in: skillIds }, status: 'pending_review' },
+          this.versionsVisible(viewer),
+        ],
+      },
       select: { skillId: true },
       distinct: ['skillId'],
     });
     return new Set(rows.map((row) => row.skillId));
   }
 
+  /**
+   * Proposed versions of a platform skill stay inside the proposing organisation until a
+   * platform administrator reviews them: other organisations see only approved versions.
+   */
+  private versionsVisible(viewer: SkillViewer): Prisma.SkillVersionWhereInput {
+    if (viewer.user.isPlatformAdmin) return {};
+    const organizationId = viewer.user.organization.id;
+    return {
+      OR: [
+        { status: 'approved' },
+        { skill: { organizationId } },
+        { createdBy: { membership: { organizationId } } },
+      ],
+    };
+  }
+
+  /** Platform skills plus the viewer's organisation's own; never another organisation's. */
   private visibleWhere(viewer: SkillViewer): Prisma.SkillWhereInput {
+    const organization = {
+      OR: [{ organizationId: null }, { organizationId: viewer.user.organization.id }],
+    };
     return viewer.projectId
-      ? { OR: [{ scope: 'shared' }, { scope: 'project', projectId: viewer.projectId }] }
-      : { scope: 'shared' };
+      ? {
+          AND: [
+            organization,
+            { OR: [{ scope: 'shared' }, { scope: 'project', projectId: viewer.projectId }] },
+          ],
+        }
+      : { AND: [organization, { scope: 'shared' }] };
   }
 
   private isVisible(viewer: SkillViewer, entry: CatalogEntry) {
-    return entry.scope === 'shared' || (!!viewer.projectId && entry.projectId === viewer.projectId);
+    const inOrganization =
+      entry.organizationId === null || entry.organizationId === viewer.user.organization.id;
+    return (
+      inOrganization &&
+      (entry.scope === 'shared' || (!!viewer.projectId && entry.projectId === viewer.projectId))
+    );
   }
 
-  /** Non-admin edits to shared skills wait for an admin; project skills belong to the project. */
+  /** Edits to shared skills by someone who cannot approve them wait for review. */
   private needsReview(viewer: SkillViewer, row: SkillRow) {
-    return row.scope === 'shared' && !isAdmin(viewer.user);
+    return row.scope === 'shared' && !canApprove(viewer.user, row.organizationId);
+  }
+
+  /**
+   * Switching a platform skill on or off, or rolling it back, affects every organisation, so
+   * only platform admins may. Anyone with skills:edit can still propose a new version.
+   */
+  private assertCanChange(viewer: SkillViewer, row: SkillRow) {
+    if (row.organizationId === null && !viewer.user.isPlatformAdmin) {
+      throw new ForbiddenException(SKILL_MESSAGES.platformSkill);
+    }
   }
 
   private checkKind(row: SkillRow, document: SkillDocument) {

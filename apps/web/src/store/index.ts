@@ -5,11 +5,13 @@ import { PROJECT_CONTEXT_STORAGE_KEY } from '@quality-intelligence/shared/tokens
 import { saveStored } from '../lib/browser-storage';
 import authReducer from './slices/auth-slice';
 import projectContextReducer from './slices/project-context-slice';
+import projectAccessReducer from './slices/project-access-slice';
 
 export const store = configureStore({
   reducer: {
     auth: authReducer,
     projectContext: projectContextReducer,
+    projectAccess: projectAccessReducer,
   },
 });
 

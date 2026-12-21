@@ -32,6 +32,7 @@ import {
 } from '../projects/project-context';
 import { RequirementDto, RequirementInputDto } from './dto/requirement.dto';
 import { RequirementsService } from './requirements.service';
+import { RequirePermission } from '../auth/permissions.guard';
 
 @ApiTags(REQUIREMENTS_CONTROLLER_PATH)
 @ApiBearerAuth()
@@ -41,6 +42,7 @@ import { RequirementsService } from './requirements.service';
 export class RequirementsController {
   constructor(private readonly requirements: RequirementsService) {}
 
+  @RequirePermission('requirements:view')
   @Get()
   @ApiOperation({ summary: 'List requirements for the selected project' })
   @ApiResponse({ status: HttpStatus.OK, type: [RequirementDto] })
@@ -51,6 +53,7 @@ export class RequirementsController {
     return this.requirements.list(projectId, query);
   }
 
+  @RequirePermission('requirements:create')
   @Post()
   @ApiOperation({ summary: 'Add a requirement manually' })
   @ApiBody({ type: RequirementInputDto })
@@ -62,6 +65,7 @@ export class RequirementsController {
     return this.requirements.create(projectId, data);
   }
 
+  @RequirePermission('requirements:view')
   @Get(':requirementId')
   @ApiOperation({ summary: 'Get a requirement' })
   @ApiResponse({ status: HttpStatus.OK, type: RequirementDto })
@@ -73,6 +77,7 @@ export class RequirementsController {
     return this.requirements.get(projectId, requirementId);
   }
 
+  @RequirePermission('requirements:edit')
   @Patch(':requirementId')
   @ApiOperation({ summary: 'Edit a requirement' })
   @ApiBody({ type: RequirementInputDto })

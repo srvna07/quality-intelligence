@@ -53,6 +53,7 @@ export class AuditInterceptor implements NestInterceptor {
         .create({
           data: {
             userId: request.user?.id ?? null,
+            organizationId: request.user?.organization?.id ?? null,
             projectId: request.projectContext?.projectId ?? request.params.projectId ?? null,
             action: `${controller.name}.${context.getHandler().name}`,
             method: request.method,

@@ -288,7 +288,7 @@ describe('requirements, Azure DevOps and skills', () => {
         content: original.body.content,
       });
 
-      // Switching a platform skill off stops AI steps, so only admins may.
+      // Platform skills are shared by every organisation: only platform admins switch them.
       await ctx
         .http()
         .post(SKILL_API_ROUTES.deactivate(skillId))
@@ -303,6 +303,11 @@ describe('requirements, Azure DevOps and skills', () => {
         .http()
         .post(SKILL_API_ROUTES.activate(skillId))
         .set(bearer(ctx.tokens.qa_lead))
+        .expect(403);
+      await ctx
+        .http()
+        .post(SKILL_API_ROUTES.activate(skillId))
+        .set(bearer(ctx.tokens.admin))
         .expect(200);
     });
 

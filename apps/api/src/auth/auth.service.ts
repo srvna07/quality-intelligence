@@ -40,6 +40,7 @@ export class AuthService {
         deletedAt: true,
         failedLoginCount: true,
         lockedUntil: true,
+        membership: { select: { status: true, organizationId: true } },
       },
     });
     if (!user || user.deletedAt) {
@@ -50,22 +51,37 @@ export class AuthService {
     }
     const now = new Date();
     if (user.lockedUntil && user.lockedUntil > now) {
-      this.recordLogin(user.id, HttpStatus.UNAUTHORIZED, 'locked');
+      this.recordLogin(user.id, HttpStatus.UNAUTHORIZED, 'locked', user.membership?.organizationId);
       throw new UnauthorizedException(AUTH_ERROR_MESSAGES.accountLocked);
     }
 
     const isMatch = await bcrypt.compare(dto.password, user.passwordHash);
     if (!isMatch) {
       await this.registerFailure(user.id, user.failedLoginCount, now);
-      this.recordLogin(user.id, HttpStatus.UNAUTHORIZED);
+      this.recordLogin(
+        user.id,
+        HttpStatus.UNAUTHORIZED,
+        undefined,
+        user.membership?.organizationId,
+      );
       throw new UnauthorizedException(AUTH_ERROR_MESSAGES.invalidCredentials);
+    }
+    // Told only after the right password, so suspension cannot be probed by email alone.
+    if (user.membership?.status !== 'active') {
+      this.recordLogin(
+        user.id,
+        HttpStatus.UNAUTHORIZED,
+        'suspended',
+        user.membership?.organizationId,
+      );
+      throw new UnauthorizedException(AUTH_ERROR_MESSAGES.accountSuspended);
     }
 
     await this.prisma.user.update({
       where: { id: user.id },
       data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now },
     });
-    this.recordLogin(user.id, HttpStatus.OK);
+    this.recordLogin(user.id, HttpStatus.OK, undefined, user.membership?.organizationId);
     return (await this.startSession(user.id, user.email)).session;
   }
 
@@ -86,10 +102,16 @@ export class AuthService {
     if (locks) this.logger.warn(`Account ${userId} locked after ${failures} failed sign-ins`);
   }
 
-  private recordLogin(userId: string | null, statusCode: number, suffix?: string): void {
+  private recordLogin(
+    userId: string | null,
+    statusCode: number,
+    suffix?: string,
+    organizationId?: string,
+  ): void {
     this.audit.record({
       action: suffix ? `AuthController.login.${suffix}` : 'AuthController.login',
       userId,
+      organizationId: organizationId ?? null,
       route: '/api/v1/auth/login',
       statusCode,
     });
@@ -105,10 +127,17 @@ export class AuthService {
         expiresAt: true,
         revokedAt: true,
         replacedBy: { select: { revokedAt: true } },
-        user: { select: { email: true, deletedAt: true } },
+        user: {
+          select: { email: true, deletedAt: true, membership: { select: { status: true } } },
+        },
       },
     });
-    if (!stored || stored.expiresAt <= now || stored.user.deletedAt) {
+    if (
+      !stored ||
+      stored.expiresAt <= now ||
+      stored.user.deletedAt ||
+      stored.user.membership?.status !== 'active'
+    ) {
       throw new UnauthorizedException(AUTH_ERROR_MESSAGES.invalidSession);
     }
 

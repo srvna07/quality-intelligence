@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { USER_ROLES, type UserRole } from '@quality-intelligence/shared/tokens';
+import { PERMISSION_KEYS } from '@quality-intelligence/shared/tokens';
 import type { UserProfile } from '@quality-intelligence/shared/types';
 
 export class UserProfileDto implements UserProfile {
@@ -15,6 +15,19 @@ export class UserProfileDto implements UserProfile {
   @ApiProperty({ example: 'Smith' })
   lastName!: string;
 
-  @ApiProperty({ enum: USER_ROLES })
-  role!: UserRole;
+  @ApiProperty({ description: 'May change platform (seeded) skills' })
+  isPlatformAdmin!: boolean;
+
+  @ApiProperty({ example: { id: 'uuid', name: 'Acme', slug: 'acme', logoUrl: null } })
+  organization!: UserProfile['organization'];
+
+  @ApiProperty({ example: { id: 'uuid', key: 'org-admin', name: 'Organisation Administrator' } })
+  orgRole!: UserProfile['orgRole'];
+
+  @ApiProperty({
+    isArray: true,
+    enum: PERMISSION_KEYS,
+    description: 'Organisation permissions. Project permissions: GET /projects/{id}/access',
+  })
+  permissions!: string[];
 }

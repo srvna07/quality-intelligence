@@ -17,7 +17,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import CloudDownloadOutlined from '@mui/icons-material/CloudDownloadOutlined';
 import { iconSizes } from '@quality-intelligence/shared';
-import { AZURE_DEFAULT_WIQL, PERMISSIONS } from '@quality-intelligence/shared/tokens';
+import { AZURE_DEFAULT_WIQL } from '@quality-intelligence/shared/tokens';
 import { azureConnectionInputSchema, azureImportSchema } from '@quality-intelligence/shared/types';
 import type {
   AzureConnectionInput,
@@ -60,7 +60,8 @@ export interface AzureImportDialogProps {
 export function AzureImportDialog({ open, onClose }: AzureImportDialogProps) {
   const queryClient = useQueryClient();
   const projectId = useAppSelector((state) => state.projectContext.projectId);
-  const canManage = useAuthUser().can(PERMISSIONS.projectsManage);
+  const { can } = useAuthUser();
+  const canManage = can('integrations:configure') && can('azure-devops:manage');
   const [mode, setMode] = useState<ImportMode>('ids');
   const [idsText, setIdsText] = useState('');
   const [wiql, setWiql] = useState(AZURE_DEFAULT_WIQL);

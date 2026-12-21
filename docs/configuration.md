@@ -25,6 +25,7 @@ The API validates every value at startup and refuses to start with a list of wha
 | `TEST_DATABASE_URL` | Separate database for automated tests; its name must end in `_test` |
 | `PORT` | API port, default 6002 |
 | `CORS_ORIGIN` | The web app origin |
+| `APP_PUBLIC_URL` | Public web address used in invitation links; defaults to `CORS_ORIGIN`. Set it when hosted so links never point at localhost |
 | `SWAGGER_ENABLED` | `true` serves Swagger at `/api/docs`; keep it off when hosted |
 | `LOG_FORMAT` | `pretty` locally, `json` when hosted |
 | `RATE_LIMIT_MAX_REQUESTS` | Requests per client IP per minute on login, AI, integration and run routes |
@@ -36,9 +37,11 @@ The API validates every value at startup and refuses to start with a list of wha
 | `JWT_SECRET` | At least 32 characters |
 | `JWT_EXPIRES_IN`, `JWT_ISSUER` | Access token lifetime and issuer |
 | `REFRESH_TOKEN_TTL_DAYS`, `REFRESH_COOKIE_SECURE`, `REFRESH_COOKIE_SAME_SITE` | Refresh session settings. Set `REFRESH_COOKIE_SECURE=true` behind HTTPS |
-| `ENCRYPTION_KEY` | 32 random bytes, base64. Encrypts tracker tokens, PATs and environment passwords. Changing it makes stored secrets unreadable, so integrations must be reconnected |
+| `ENCRYPTION_KEY` | 32 random bytes, base64. Encrypts tracker tokens, PATs, environment passwords and the SMTP password. Changing it makes stored secrets unreadable, so integrations must be reconnected |
 | `LOGIN_MAX_FAILED_ATTEMPTS` | Default 5 |
 | `LOGIN_LOCKOUT_MINUTES` | Default 15 |
+| `INVITATION_TTL_HOURS` | How long an invitation link works, default 72 |
+| `SMTP_TIMEOUT_MS` | Connection and send timeout for invitation email, default 15000. SMTP accounts themselves are entered in Administration → Email configuration, not here (see [rbac.md](rbac.md#email-delivery-smtp)) |
 
 ### AI
 
@@ -72,7 +75,8 @@ Azure DevOps organisation URLs are set per integration in the app.
 |---|---|
 | `PLAYWRIGHT_BROWSERS_PATH`, `RUNNER_DIR`, `RUNNER_PYTHON`, `RUN_ARTIFACTS_DIR` | Browser and runner locations |
 | `RUNNER_MAX_CONCURRENCY`, `RUN_TIMEOUT_SECONDS` | Run queue tuning |
-| `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`, `SEED_USER_FIRST_NAME`, `SEED_USER_LAST_NAME` | First admin account created by `db:seed` |
+| `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`, `SEED_USER_FIRST_NAME`, `SEED_USER_LAST_NAME` | First account created by `db:seed`; it becomes the organisation owner and a platform administrator |
+| `SEED_ORGANIZATION_NAME` | Name of the organisation the seed creates, default "Default organisation" |
 | `SKILLS_DIR` | Folder of SKILL.md files the seed loads |
 | `RUN_SEED` | Docker only: seed on container start |
 

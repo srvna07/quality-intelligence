@@ -19,6 +19,8 @@ export const PROJECT_API_ROUTES = {
   memberCandidates: (projectId: string) => `${PROJECTS_API_PATH}/${projectId}/members/candidates`,
   member: (projectId: string, userId: string) =>
     `${PROJECTS_API_PATH}/${projectId}/members/${userId}`,
+  roles: (projectId: string) => `${PROJECTS_API_PATH}/${projectId}/roles`,
+  access: (projectId: string) => `${PROJECTS_API_PATH}/${projectId}/access`,
 } as const;
 
 export const ENVIRONMENT_NAMES = ['dev', 'qa', 'uat', 'prod'] as const;
@@ -71,6 +73,9 @@ export const PROJECT_MESSAGES = {
   nameRequired: 'Project name is required',
   nameTooLong: `Project name must be at most ${PROJECT_NAME_MAX_LENGTH} characters`,
   domainInvalid: 'Enter a domain such as signatech.com',
+  keyInvalid: 'Use 2 to 10 capital letters or digits, starting with a letter, such as QI',
+  keyTaken: 'Another project in your organisation already uses this key',
+  ownerInvalid: 'The owner must be an active employee of your organisation',
   descriptionTooLong: `Description must be at most ${PROJECT_DESCRIPTION_MAX_LENGTH} characters`,
   baseUrlInvalid: 'Enter a valid http or https URL',
   credentialTooLong: `Must be at most ${CREDENTIAL_MAX_LENGTH} characters`,

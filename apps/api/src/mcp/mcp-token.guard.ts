@@ -5,6 +5,7 @@ import type { UserProfile } from '@quality-intelligence/shared/types';
 import { setCurrentUserId } from '../common/logging/request-context';
 import { hashToken } from '../common/utils/token.util';
 import { PrismaService } from '../prisma/prisma.service';
+import { RbacService } from '../rbac/rbac.service';
 
 const BEARER = /^Bearer\s+(\S+)$/i;
 const LAST_USED_UPDATE_MS = 60_000;
@@ -12,7 +13,10 @@ const LAST_USED_UPDATE_MS = 60_000;
 /** Authenticates MCP clients with a personal access token (never a browser session). */
 @Injectable()
 export class McpTokenGuard implements CanActivate {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rbac: RbacService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request & { user?: UserProfile }>();
@@ -22,33 +26,19 @@ export class McpTokenGuard implements CanActivate {
     }
     const row = await this.prisma.apiToken.findUnique({
       where: { tokenHash: hashToken(token) },
-      include: {
-        user: {
-          select: {
-            id: true,
-            email: true,
-            firstName: true,
-            lastName: true,
-            role: true,
-            deletedAt: true,
-          },
-        },
-      },
     });
     const now = new Date();
-    if (!row || row.revokedAt || (row.expiresAt && row.expiresAt <= now) || row.user.deletedAt) {
+    if (!row || row.revokedAt || (row.expiresAt && row.expiresAt <= now)) {
+      throw new UnauthorizedException(AUTH_ERROR_MESSAGES.unauthenticated);
+    }
+    // Same profile and permissions as a browser session: suspended or removed users are refused.
+    const user = await this.rbac.loadProfile(row.userId);
+    if (!user) {
       throw new UnauthorizedException(AUTH_ERROR_MESSAGES.unauthenticated);
     }
     if (!row.lastUsedAt || now.getTime() - row.lastUsedAt.getTime() > LAST_USED_UPDATE_MS) {
       await this.prisma.apiToken.update({ where: { id: row.id }, data: { lastUsedAt: now } });
     }
-    const user: UserProfile = {
-      id: row.user.id,
-      email: row.user.email,
-      firstName: row.user.firstName,
-      lastName: row.user.lastName,
-      role: row.user.role,
-    };
     request.user = user;
     setCurrentUserId(user.id);
     return true;

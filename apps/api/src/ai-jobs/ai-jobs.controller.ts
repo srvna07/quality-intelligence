@@ -11,11 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { z } from 'zod';
-import {
-  AI_JOB_MESSAGES,
-  AI_JOBS_CONTROLLER_PATH,
-  PERMISSIONS,
-} from '@quality-intelligence/shared/tokens';
+import { AI_JOB_MESSAGES, AI_JOBS_CONTROLLER_PATH } from '@quality-intelligence/shared/tokens';
 import {
   aiBudgetInputSchema,
   aiJobListQuerySchema,
@@ -42,6 +38,7 @@ import { AiJobDto } from './dto/ai-job.dto';
 export class AiJobsController {
   constructor(private readonly jobs: AiJobsService) {}
 
+  @RequirePermission('ai-activity:view')
   @Get()
   @ApiOperation({ summary: 'AI activity: jobs in this project with model, token use and outcome' })
   @ApiResponse({
@@ -56,13 +53,14 @@ export class AiJobsController {
     return this.jobs.list(projectId, query);
   }
 
+  @RequirePermission('ai-activity:view')
   @Get('budget')
   @ApiOperation({ summary: "This project's monthly AI token budget and use" })
   budget(@ProjectContext() { projectId }: ProjectContextValue): Promise<AiBudget> {
     return this.jobs.budget(projectId);
   }
 
-  @RequirePermission(PERMISSIONS.projectsManage)
+  @RequirePermission('ai-configuration:manage')
   @Put('budget')
   @ApiOperation({ summary: "Set this project's monthly AI token budget (null uses the default)" })
   setBudget(
@@ -72,6 +70,7 @@ export class AiJobsController {
     return this.jobs.setBudget(projectId, input.monthlyTokenLimit);
   }
 
+  @RequirePermission('ai-activity:view')
   @Get(':jobId')
   @ApiOperation({ summary: 'Poll a long-running AI job' })
   @ApiResponse({ status: HttpStatus.OK, type: AiJobDto })

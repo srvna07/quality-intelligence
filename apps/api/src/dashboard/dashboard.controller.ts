@@ -12,6 +12,7 @@ import {
   type ProjectContextValue,
 } from '../projects/project-context';
 import { DashboardService } from './dashboard.service';
+import { RequirePermission } from '../auth/permissions.guard';
 
 @ApiTags(DASHBOARD_CONTROLLER_PATH)
 @ApiBearerAuth()
@@ -20,6 +21,7 @@ import { DashboardService } from './dashboard.service';
 export class DashboardController {
   constructor(private readonly dashboard: DashboardService) {}
 
+  @RequirePermission('dashboard:view')
   @Get(DASHBOARD_ENDPOINTS.summary)
   @ApiOperation({ summary: 'Pipeline counts, coverage, pass rate, flaky and failing tests' })
   @ApiResponse({ status: HttpStatus.OK, description: 'Summary for the selected project' })

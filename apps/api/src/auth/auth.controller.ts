@@ -36,6 +36,7 @@ import { UserProfileDto } from './dto/user-profile.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { CurrentUser } from './current-user.decorator';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './refresh-cookie';
+import { AnyMember } from '../auth/permissions.guard';
 
 @ApiTags(AUTH_CONTROLLER_PATH)
 @Controller(AUTH_CONTROLLER_PATH)
@@ -98,6 +99,7 @@ export class AuthController {
     clearRefreshCookie(res);
   }
 
+  @AnyMember()
   @Get(AUTH_ENDPOINTS.me)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

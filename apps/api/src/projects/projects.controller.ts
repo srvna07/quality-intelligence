@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -16,13 +17,17 @@ import {
   ENVIRONMENTS_PATH_SEGMENT,
   PROJECT_MESSAGES,
   PROJECTS_CONTROLLER_PATH,
-  PERMISSIONS,
 } from '@quality-intelligence/shared/tokens';
 import {
-  addProjectMemberInputSchema,
+  addProjectMembersInputSchema,
   environmentInputSchema,
-  type AddProjectMemberInput,
+  updateProjectMemberInputSchema,
+  type AddProjectMembersInput,
+  type ProjectAccess,
+  type ProjectCandidate,
   type ProjectMember,
+  type Role,
+  type UpdateProjectMemberInput,
   type UserProfile,
   projectCreateSchema,
   projectInputSchema,
@@ -33,7 +38,7 @@ import {
   type ProjectData,
 } from '@quality-intelligence/shared/types';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
-import { RequirePermission } from '../auth/permissions.guard';
+import { AnyMember, RequirePermission } from '../auth/permissions.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { ProjectAccessService } from './project-access.service';
@@ -57,13 +62,14 @@ export class ProjectsController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'List projects with their environments' })
+  @AnyMember()
+  @ApiOperation({ summary: 'List the projects you can open, with their environments' })
   @ApiResponse({ status: HttpStatus.OK, type: [ProjectDto] })
   async list(@CurrentUser() user: UserProfile): Promise<Project[]> {
     return this.projects.list(await this.access.accessibleProjectIds(user));
   }
 
-  @RequirePermission(PERMISSIONS.projectsManage)
+  @RequirePermission('projects:create')
   @Post()
   @ApiOperation({ summary: 'Create a project' })
   @ApiBody({ type: ProjectCreateDto })
@@ -72,69 +78,68 @@ export class ProjectsController {
     @CurrentUser() user: UserProfile,
     @Body(new ZodValidationPipe(projectCreateSchema)) data: ProjectCreateData,
   ): Promise<Project> {
-    const project = await this.projects.create(data);
-    await this.access.addCreator(project.id, user.id);
-    return project;
+    return this.projects.create(data, user.organization.id, user.id);
   }
 
+  @RequirePermission('projects:view')
   @Get(':projectId')
   @ApiOperation({ summary: 'Get a project' })
   @ApiResponse({ status: HttpStatus.OK, type: ProjectDto })
   @ApiResponse({ status: HttpStatus.NOT_FOUND, description: PROJECT_MESSAGES.projectNotFound })
-  async get(
-    @CurrentUser() user: UserProfile,
-    @Param('projectId', ParseUUIDPipe) projectId: string,
-  ): Promise<Project> {
-    await this.access.assertAccess(user, projectId);
+  get(@Param('projectId', ParseUUIDPipe) projectId: string): Promise<Project> {
     return this.projects.get(projectId);
   }
 
-  @RequirePermission(PERMISSIONS.projectsManage)
+  @RequirePermission('projects:view')
+  @Get(':projectId/access')
+  @ApiOperation({ summary: 'Your role and permissions in a project' })
+  myAccess(
+    @CurrentUser() user: UserProfile,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+  ): Promise<ProjectAccess> {
+    return this.access.assertAccess(user, projectId);
+  }
+
+  @RequirePermission('projects:edit')
   @Patch(':projectId')
   @ApiOperation({ summary: 'Update a project' })
   @ApiBody({ type: ProjectInputDto })
   @ApiResponse({ status: HttpStatus.OK, type: ProjectDto })
   async update(
-    @CurrentUser() user: UserProfile,
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body(new ZodValidationPipe(projectInputSchema.partial())) data: Partial<ProjectData>,
   ): Promise<Project> {
-    await this.access.assertAccess(user, projectId);
     return this.projects.update(projectId, data);
   }
 
-  @RequirePermission(PERMISSIONS.projectsManage)
+  @RequirePermission('projects:manage-settings')
   @Post(`:projectId/${ENVIRONMENTS_PATH_SEGMENT}`)
   @ApiOperation({ summary: 'Add an environment to a project' })
   @ApiBody({ type: EnvironmentInputDto })
   @ApiResponse({ status: HttpStatus.CREATED, type: EnvironmentDto })
   @ApiResponse({ status: HttpStatus.CONFLICT, description: PROJECT_MESSAGES.environmentExists })
   async createEnvironment(
-    @CurrentUser() user: UserProfile,
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body(new ZodValidationPipe(environmentInputSchema)) data: EnvironmentData,
   ): Promise<Environment> {
-    await this.access.assertAccess(user, projectId);
     return this.projects.createEnvironment(projectId, data);
   }
 
-  @RequirePermission(PERMISSIONS.projectsManage)
+  @RequirePermission('projects:manage-settings')
   @Patch(`:projectId/${ENVIRONMENTS_PATH_SEGMENT}/:environmentId`)
   @ApiOperation({ summary: 'Update an environment' })
   @ApiBody({ type: EnvironmentInputDto })
   @ApiResponse({ status: HttpStatus.OK, type: EnvironmentDto })
   async updateEnvironment(
-    @CurrentUser() user: UserProfile,
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Param('environmentId', ParseUUIDPipe) environmentId: string,
     @Body(new ZodValidationPipe(environmentInputSchema.partial()))
     data: Partial<EnvironmentData>,
   ): Promise<Environment> {
-    await this.access.assertAccess(user, projectId);
     return this.projects.updateEnvironment(projectId, environmentId, data);
   }
 
-  @RequirePermission(PERMISSIONS.projectsDelete)
+  @RequirePermission('projects:delete')
   @Delete(':projectId')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a project with its environments and data' })
@@ -144,7 +149,7 @@ export class ProjectsController {
     return this.projects.remove(projectId);
   }
 
-  @RequirePermission(PERMISSIONS.projectsDelete)
+  @RequirePermission('projects:manage-settings')
   @Delete(`:projectId/${ENVIRONMENTS_PATH_SEGMENT}/:environmentId`)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete an environment' })
@@ -157,48 +162,61 @@ export class ProjectsController {
     return this.projects.removeEnvironment(projectId, environmentId);
   }
 
+  @RequirePermission('projects:view')
+  @Get(':projectId/roles')
+  @ApiOperation({ summary: 'Project roles that can be given in this project, with permissions' })
+  roles(@CurrentUser() user: UserProfile): Promise<Role[]> {
+    return this.access.projectRoles(user.organization.id);
+  }
+
+  @RequirePermission('projects:view')
   @Get(':projectId/members')
-  @ApiOperation({ summary: 'List the members of a project' })
-  async members(
-    @CurrentUser() user: UserProfile,
-    @Param('projectId', ParseUUIDPipe) projectId: string,
-  ): Promise<ProjectMember[]> {
-    await this.access.assertAccess(user, projectId);
+  @ApiOperation({ summary: 'List the members of a project with their project roles' })
+  members(@Param('projectId', ParseUUIDPipe) projectId: string): Promise<ProjectMember[]> {
     return this.access.members(projectId);
   }
 
-  @RequirePermission(PERMISSIONS.projectsManage)
+  @RequirePermission('projects:manage-members')
   @Get(':projectId/members/candidates')
-  @ApiOperation({ summary: 'Active users who can be added to a project' })
-  async memberCandidates(
-    @CurrentUser() user: UserProfile,
+  @ApiOperation({ summary: 'Active employees of the organisation who can be added' })
+  memberCandidates(
     @Param('projectId', ParseUUIDPipe) projectId: string,
-  ): Promise<ProjectMember[]> {
-    await this.access.assertAccess(user, projectId);
-    return this.access.candidates(projectId);
+    @Query('search') search?: string,
+  ): Promise<ProjectCandidate[]> {
+    return this.access.candidates(projectId, typeof search === 'string' ? search : undefined);
   }
 
-  @RequirePermission(PERMISSIONS.projectsManage)
+  @RequirePermission('projects:manage-members')
   @Post(':projectId/members')
-  @ApiOperation({ summary: 'Add a user to a project' })
-  async addMember(
+  @ApiOperation({ summary: 'Add one or more employees to a project with a project role' })
+  addMembers(
     @CurrentUser() user: UserProfile,
     @Param('projectId', ParseUUIDPipe) projectId: string,
-    @Body(new ZodValidationPipe(addProjectMemberInputSchema)) input: AddProjectMemberInput,
+    @Body(new ZodValidationPipe(addProjectMembersInputSchema)) input: AddProjectMembersInput,
   ): Promise<ProjectMember[]> {
-    await this.access.assertAccess(user, projectId);
-    return this.access.addMember(projectId, input.userId, user.id);
+    return this.access.addMembers(user, projectId, input.userIds, input.roleId);
   }
 
-  @RequirePermission(PERMISSIONS.projectsManage)
+  @RequirePermission('projects:manage-members')
+  @Patch(':projectId/members/:userId')
+  @ApiOperation({ summary: "Change a member's project role" })
+  changeMemberRole(
+    @CurrentUser() user: UserProfile,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body(new ZodValidationPipe(updateProjectMemberInputSchema)) input: UpdateProjectMemberInput,
+  ): Promise<ProjectMember[]> {
+    return this.access.changeMemberRole(user, projectId, userId, input.roleId);
+  }
+
+  @RequirePermission('projects:manage-members')
   @Delete(':projectId/members/:userId')
-  @ApiOperation({ summary: 'Remove a user from a project' })
-  async removeMember(
+  @ApiOperation({ summary: 'Remove an employee from a project' })
+  removeMember(
     @CurrentUser() user: UserProfile,
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Param('userId', ParseUUIDPipe) userId: string,
   ): Promise<ProjectMember[]> {
-    await this.access.assertAccess(user, projectId);
-    return this.access.removeMember(projectId, userId);
+    return this.access.removeMember(user, projectId, userId);
   }
 }

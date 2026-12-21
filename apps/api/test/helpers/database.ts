@@ -1,6 +1,12 @@
-import type { PrismaClient, UserRole } from '@prisma/client';
+import type { PrismaClient } from '@prisma/client';
 import { seedSkills, seedUser } from '../../prisma/seed-runner';
-import { TEST_PASSWORD, TEST_USERS } from './test-users';
+import {
+  TEST_MEMBERSHIPS,
+  TEST_ORGANIZATION,
+  TEST_PASSWORD,
+  TEST_USERS,
+  type TestRole,
+} from './test-users';
 
 export { TEST_PASSWORD, TEST_USERS };
 
@@ -28,9 +34,14 @@ export async function resetTestDatabase(prisma: PrismaClient): Promise<void> {
   await prisma.skill.deleteMany();
   await prisma.auditLog.deleteMany();
   await prisma.refreshToken.deleteMany();
+  await prisma.emailDelivery.deleteMany();
+  await prisma.invitation.deleteMany();
+  await prisma.organizationMember.deleteMany();
+  await prisma.role.deleteMany();
+  await prisma.organization.deleteMany();
   await prisma.user.deleteMany();
 
-  for (const [role, email] of Object.entries(TEST_USERS) as [UserRole, string][]) {
+  for (const [role, email] of Object.entries(TEST_USERS) as [TestRole, string][]) {
     await seedUser(
       prisma,
       {
@@ -38,8 +49,9 @@ export async function resetTestDatabase(prisma: PrismaClient): Promise<void> {
         SEED_USER_PASSWORD: TEST_PASSWORD,
         SEED_USER_FIRST_NAME: role,
         SEED_USER_LAST_NAME: 'User',
+        SEED_ORGANIZATION_NAME: TEST_ORGANIZATION,
       },
-      role,
+      TEST_MEMBERSHIPS[role],
     );
   }
   await seedSkills(prisma, process.env.SKILLS_DIR ?? '');

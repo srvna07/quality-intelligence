@@ -3,7 +3,7 @@ import {
   API_BASE_PATH,
   API_ROUTES,
   PROJECT_API_ROUTES,
-  USER_API_ROUTES,
+  RBAC_API_ROUTES,
 } from '@quality-intelligence/shared/tokens';
 import {
   addProjectMembers,
@@ -52,52 +52,73 @@ describe('users, account tokens and the MCP server', () => {
     await closeTestContext(ctx);
   });
 
-  describe('user administration', () => {
-    it('is for admins only, and records refused attempts', async () => {
-      await ctx.http().get(USER_API_ROUTES.list).set(bearer(ctx.tokens.qa_lead)).expect(403);
+  describe('employee administration', () => {
+    let memberRoleId: string;
+    let leadRoleId: string;
+
+    beforeAll(async () => {
+      const roles = await ctx
+        .http()
+        .get(RBAC_API_ROUTES.roles)
+        .set(bearer(ctx.tokens.admin))
+        .expect(200);
+      memberRoleId = roles.body.find((role: { key: string }) => role.key === 'org-member').id;
+      leadRoleId = roles.body.find((role: { key: string }) => role.key === 'lead').id;
+    });
+
+    it('is for holders of employee permissions only, and records refused attempts', async () => {
+      await ctx
+        .http()
+        .post(RBAC_API_ROUTES.employees)
+        .set(bearer(ctx.tokens.qa_lead))
+        .send({})
+        .expect(403);
+      await ctx.http().get(RBAC_API_ROUTES.employees).set(bearer(ctx.tokens.tester)).expect(403);
       const denied = await ctx.prisma.auditLog.findFirst({
-        where: { action: 'UsersController.list.denied', statusCode: 403 },
+        where: { action: 'EmployeesController.list.denied', statusCode: 403 },
       });
       expect(denied).not.toBeNull();
       const list = await ctx
         .http()
-        .get(USER_API_ROUTES.list)
+        .get(RBAC_API_ROUTES.employees)
         .set(bearer(ctx.tokens.admin))
         .expect(200);
-      expect(list.body.map((user: { email: string }) => user.email)).toEqual(
+      expect(list.body.items.map((user: { email: string }) => user.email)).toEqual(
         expect.arrayContaining(['admin@qi.test', 'lead@qi.test', 'tester@qi.test']),
       );
       expect(JSON.stringify(list.body)).not.toContain('passwordHash');
     });
 
-    it('creates users, rejects duplicates and lets the new user sign in', async () => {
+    it('creates employees, rejects duplicates and lets the new employee sign in', async () => {
       const created = await ctx
         .http()
-        .post(USER_API_ROUTES.list)
+        .post(RBAC_API_ROUTES.employees)
         .set(bearer(ctx.tokens.admin))
         .send({
           email: 'New.User@QI.test',
           firstName: 'New',
           lastName: 'User',
-          role: 'tester',
+          orgRoleId: memberRoleId,
           password: 'First-Password-1',
+          department: 'QA',
         })
         .expect(201);
       newUserId = created.body.id;
       expect(created.body).toMatchObject({
         email: 'new.user@qi.test',
-        role: 'tester',
-        active: true,
+        orgRole: { key: 'org-member' },
+        status: 'active',
+        department: 'QA',
       });
       await ctx
         .http()
-        .post(USER_API_ROUTES.list)
+        .post(RBAC_API_ROUTES.employees)
         .set(bearer(ctx.tokens.admin))
         .send({
           email: 'new.user@qi.test',
           firstName: 'A',
           lastName: 'B',
-          role: 'tester',
+          orgRoleId: memberRoleId,
           password: 'First-Password-1',
         })
         .expect(409);
@@ -108,28 +129,28 @@ describe('users, account tokens and the MCP server', () => {
         .expect(200);
     });
 
-    it('protects the admin themselves and the last admin', async () => {
+    it('protects the owner themselves and the last owner', async () => {
       await ctx
         .http()
-        .patch(USER_API_ROUTES.detail(adminId))
+        .patch(RBAC_API_ROUTES.employee(adminId))
         .set(bearer(ctx.tokens.admin))
-        .send({ role: 'tester' })
-        .expect(400);
+        .send({ orgRoleId: memberRoleId })
+        .expect(403);
       await ctx
         .http()
-        .post(USER_API_ROUTES.deactivate(adminId))
+        .post(RBAC_API_ROUTES.employeeDeactivate(adminId))
         .set(bearer(ctx.tokens.admin))
-        .expect(400);
+        .expect(403);
       const promoted = await ctx
         .http()
-        .patch(USER_API_ROUTES.detail(newUserId))
+        .patch(RBAC_API_ROUTES.employee(newUserId))
         .set(bearer(ctx.tokens.admin))
-        .send({ role: 'qa_lead' })
+        .send({ orgRoleId: leadRoleId })
         .expect(200);
-      expect(promoted.body.role).toBe('qa_lead');
+      expect(promoted.body.orgRole.key).toBe('lead');
     });
 
-    it('deactivates a user: their sign-in, sessions and tokens stop working', async () => {
+    it('deactivates an employee: their sign-in, sessions and tokens stop working', async () => {
       const login = await ctx
         .http()
         .post(API_ROUTES.auth.login)
@@ -143,7 +164,7 @@ describe('users, account tokens and the MCP server', () => {
         .expect(201);
       await ctx
         .http()
-        .post(USER_API_ROUTES.deactivate(newUserId))
+        .post(RBAC_API_ROUTES.employeeDeactivate(newUserId))
         .set(bearer(ctx.tokens.admin))
         .expect(200);
       await ctx.http().get(API_ROUTES.auth.me).set(bearer(login.body.accessToken)).expect(401);
@@ -156,12 +177,12 @@ describe('users, account tokens and the MCP server', () => {
 
       await ctx
         .http()
-        .post(USER_API_ROUTES.reactivate(newUserId))
+        .post(RBAC_API_ROUTES.employeeActivate(newUserId))
         .set(bearer(ctx.tokens.admin))
         .expect(200);
       await ctx
         .http()
-        .post(USER_API_ROUTES.resetPassword(newUserId))
+        .post(RBAC_API_ROUTES.employeeResetPassword(newUserId))
         .set(bearer(ctx.tokens.admin))
         .send({ password: 'Second-Password-2' })
         .expect(200);

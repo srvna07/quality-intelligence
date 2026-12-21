@@ -8,6 +8,7 @@ import { getConfig } from '../common/config/env.config';
 import { errorSummary } from '../common/utils/error-summary.util';
 import { McpServerFactory } from './mcp-server.factory';
 import { McpTokenGuard } from './mcp-token.guard';
+import { AnyMember } from '../auth/permissions.guard';
 
 export const MCP_PATH = 'mcp';
 
@@ -24,6 +25,8 @@ export class McpController {
 
   constructor(private readonly factory: McpServerFactory) {}
 
+  // Each MCP tool checks the caller's permissions itself (see McpServerFactory).
+  @AnyMember()
   @All()
   async handle(@Req() request: Request, @Res() response: Response): Promise<void> {
     if (!getConfig().MCP_SERVER_ENABLED) {

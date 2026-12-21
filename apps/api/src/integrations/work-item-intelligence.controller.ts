@@ -12,7 +12,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { z } from 'zod';
-import { AI_MESSAGES, PERMISSIONS } from '@quality-intelligence/shared/tokens';
+import { AI_MESSAGES } from '@quality-intelligence/shared/tokens';
 import {
   linkDefectInputSchema,
   raiseDefectInputSchema,
@@ -20,6 +20,7 @@ import {
   type Defect,
   type DuplicateReport,
   type LatestAssessmentResponse,
+  type UserProfile,
 } from '@quality-intelligence/shared/types';
 import { AiJobDto } from '../ai-jobs/dto/ai-job.dto';
 import { AiJobsService } from '../ai-jobs/ai-jobs.service';
@@ -33,6 +34,9 @@ import {
 } from '../projects/project-context';
 import { RequirementsService } from '../requirements/requirements.service';
 import { WorkItemIntelligenceService } from './work-item-intelligence.service';
+import { CurrentUser } from '../auth/current-user.decorator';
+import { DEFECT_SUBMIT_PERMISSION, RbacService } from '../rbac/rbac.service';
+import type { TrackerAuthorizer } from './work-item-intelligence.service';
 
 @ApiTags('work-item-intelligence')
 @ApiBearerAuth()
@@ -43,8 +47,15 @@ export class WorkItemIntelligenceController {
     private readonly intelligence: WorkItemIntelligenceService,
     private readonly jobs: AiJobsService,
     private readonly requirements: RequirementsService,
+    private readonly rbac: RbacService,
   ) {}
 
+  /** Sending a defect to a tracker needs that tracker's own submit permission. */
+  private submitter(user: UserProfile, projectId: string): TrackerAuthorizer {
+    return (provider) => this.rbac.assert(user, DEFECT_SUBMIT_PERMISSION[provider], projectId);
+  }
+
+  @RequirePermission('requirements:view')
   @Get('requirements/:requirementId/assessment')
   @ApiOperation({ summary: 'The latest AI risk and acceptance-criteria assessment of a work item' })
   async latest(
@@ -54,6 +65,7 @@ export class WorkItemIntelligenceController {
     return { assessment: await this.intelligence.latestAssessment(projectId, requirementId) };
   }
 
+  @RequirePermission('requirements:view', 'ai-agents:execute')
   @Post('requirements/:requirementId/assessment')
   @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.ACCEPTED)
@@ -75,6 +87,7 @@ export class WorkItemIntelligenceController {
     );
   }
 
+  @RequirePermission('defects:view', 'ai-agents:execute')
   @Post('defects/:defectId/duplicates')
   @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.OK)
@@ -90,34 +103,47 @@ export class WorkItemIntelligenceController {
     return this.intelligence.findDuplicates(projectId, defectId, integrationId);
   }
 
+  @RequirePermission('defects:approve')
   @Post('defects/:defectId/raise')
   @UseGuards(ThrottlerGuard)
-  @RequirePermission(PERMISSIONS.reviewApprove)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Raise an approved defect as a GitHub issue or Azure DevOps bug, linked to its source',
   })
-  raise(
+  async raise(
+    @CurrentUser() user: UserProfile,
     @ProjectContext() { projectId }: ProjectContextValue,
     @Param('defectId', ParseUUIDPipe) defectId: string,
     @Body(new ZodValidationPipe(raiseDefectInputSchema))
     { integrationId }: z.output<typeof raiseDefectInputSchema>,
   ): Promise<Defect> {
-    return this.intelligence.raise(projectId, defectId, integrationId);
+    return this.intelligence.raise(
+      projectId,
+      defectId,
+      integrationId,
+      this.submitter(user, projectId),
+    );
   }
 
+  @RequirePermission('defects:edit')
   @Post('defects/:defectId/link')
-  @RequirePermission(PERMISSIONS.reviewApprove)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Link a defect to an existing tracker bug instead of raising a new one',
   })
-  link(
+  async link(
+    @CurrentUser() user: UserProfile,
     @ProjectContext() { projectId }: ProjectContextValue,
     @Param('defectId', ParseUUIDPipe) defectId: string,
     @Body(new ZodValidationPipe(linkDefectInputSchema))
     { integrationId, externalNumber }: z.output<typeof linkDefectInputSchema>,
   ): Promise<Defect> {
-    return this.intelligence.link(projectId, defectId, integrationId, externalNumber);
+    return this.intelligence.link(
+      projectId,
+      defectId,
+      integrationId,
+      externalNumber,
+      this.submitter(user, projectId),
+    );
   }
 }

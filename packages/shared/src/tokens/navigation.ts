@@ -1,6 +1,6 @@
 import type { PastelKey } from '../theme/palette';
 import { DASHBOARD_ROUTE } from './auth';
-import { PERMISSIONS, type Permission } from './roles';
+import { ADMIN_ROUTE, type PermissionKey } from './rbac';
 import { SKILLS_ROUTE } from './skills';
 import {
   AI_ACTIVITY_ROUTE,
@@ -11,14 +11,13 @@ import {
   TRACEABILITY_ROUTE,
 } from './quality';
 import { INTEGRATIONS_ROUTE } from './integrations';
-import { USERS_ROUTE } from './users';
 
 export const REQUIREMENTS_ROUTE = '/requirements';
 export const TEST_SCENARIOS_ROUTE = '/test-scenarios';
 export const TEST_CASES_ROUTE = '/test-cases';
 export const TEST_SCRIPTS_ROUTE = '/test-scripts';
 export const TEST_RUNNER_ROUTE = '/test-runner';
-export const AUDIT_LOG_ROUTE = '/audit-log';
+export const AUDIT_LOG_ROUTE = `${ADMIN_ROUTE}/audit`;
 
 export const NAV_ITEM_KEYS = [
   'dashboard',
@@ -35,7 +34,7 @@ export const NAV_ITEM_KEYS = [
   'integrations',
   'aiActivity',
   'skills',
-  'users',
+  'administration',
   'auditLog',
 ] as const;
 export type NavItemKey = (typeof NAV_ITEM_KEYS)[number];
@@ -49,7 +48,7 @@ export const NAV_LABELS: Record<NavItemKey, string> = {
   defects: 'Defects',
   integrations: 'Integrations',
   aiActivity: 'AI Activity',
-  users: 'Users',
+  administration: 'Administration',
   requirements: 'Requirements / User Stories',
   testScenarios: 'Test Scenarios',
   testCases: 'Test Cases',
@@ -68,7 +67,7 @@ export const NAV_ROUTES: Record<NavItemKey, string> = {
   defects: DEFECTS_ROUTE,
   integrations: INTEGRATIONS_ROUTE,
   aiActivity: AI_ACTIVITY_ROUTE,
-  users: USERS_ROUTE,
+  administration: ADMIN_ROUTE,
   requirements: REQUIREMENTS_ROUTE,
   testScenarios: TEST_SCENARIOS_ROUTE,
   testCases: TEST_CASES_ROUTE,
@@ -87,7 +86,7 @@ export const NAV_ACCENTS: Record<NavItemKey, PastelKey> = {
   defects: 'rose',
   integrations: 'peach',
   aiActivity: 'lavender',
-  users: 'sky',
+  administration: 'sky',
   requirements: 'sky',
   testScenarios: 'mint',
   testCases: 'peach',
@@ -115,14 +114,28 @@ export interface NavItem {
   route: string;
   accent: PastelKey;
   chip?: NavChip;
-  permission?: Permission;
+  permission: PermissionKey;
 }
 
 const NAV_CHIPS: Partial<Record<NavItemKey, NavChip>> = {};
 
-const NAV_PERMISSIONS: Partial<Record<NavItemKey, Permission>> = {
-  auditLog: PERMISSIONS.auditRead,
-  users: PERMISSIONS.usersManage,
+const NAV_PERMISSIONS: Record<NavItemKey, PermissionKey> = {
+  dashboard: 'dashboard:view',
+  insights: 'quality-insights:view',
+  releaseReadiness: 'reports:view',
+  approvals: 'test-cases:view',
+  requirements: 'requirements:view',
+  traceability: 'traceability:view',
+  testScenarios: 'scenarios:view',
+  testCases: 'test-cases:view',
+  testScripts: 'test-scripts:view',
+  testRunner: 'test-runs:view',
+  defects: 'defects:view',
+  integrations: 'integrations:view',
+  aiActivity: 'ai-activity:view',
+  skills: 'skills:view',
+  administration: 'employees:view',
+  auditLog: 'audit-logs:view',
 };
 
 export const NAV_SECTIONS = [
@@ -138,7 +151,7 @@ export const NAV_SECTIONS = [
   },
   { key: 'automation', label: 'Automation', items: ['testScripts', 'testRunner', 'defects'] },
   { key: 'platform', label: 'Platform', items: ['integrations', 'aiActivity', 'skills'] },
-  { key: 'admin', label: 'Administration', items: ['users', 'auditLog'] },
+  { key: 'admin', label: 'Administration', items: ['administration', 'auditLog'] },
 ] as const satisfies readonly { key: string; label: string; items: readonly NavItemKey[] }[];
 
 const sectionOf = (key: NavItemKey) =>

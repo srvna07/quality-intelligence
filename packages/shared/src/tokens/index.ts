@@ -33,7 +33,7 @@ export * from './skills';
 export * from './test-design';
 export * from './scripts';
 export * from './runs';
-export * from './roles';
+export * from './rbac';
 export * from './audit';
 export * from './dashboard';
 export * from './loader';

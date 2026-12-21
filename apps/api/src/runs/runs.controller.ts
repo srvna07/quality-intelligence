@@ -43,6 +43,7 @@ import {
 import { CreateRunDto, TestRunDetailDto, TestRunDto, TestRunPageDto } from './dto/run.dto';
 import { ARTIFACT_CONTENT_TYPES, DEFAULT_ARTIFACT_CONTENT_TYPE } from './runs.constants';
 import { RunsService } from './runs.service';
+import { RequirePermission } from '../auth/permissions.guard';
 
 @ApiTags(TEST_RUNS_CONTROLLER_PATH)
 @ApiBearerAuth()
@@ -52,6 +53,7 @@ import { RunsService } from './runs.service';
 export class RunsController {
   constructor(private readonly runs: RunsService) {}
 
+  @RequirePermission('test-runs:execute')
   @Post()
   @UseGuards(ThrottlerGuard)
   @ApiOperation({ summary: 'Queue a run of a script against the selected environment' })
@@ -65,6 +67,7 @@ export class RunsController {
     return this.runs.create(projectId, environmentId, scriptId, user.id);
   }
 
+  @RequirePermission('test-runs:view')
   @Get()
   @ApiOperation({ summary: 'List runs, newest first, one page at a time' })
   @ApiResponse({ status: HttpStatus.OK, type: TestRunPageDto })
@@ -75,6 +78,7 @@ export class RunsController {
     return this.runs.list(projectId, query);
   }
 
+  @RequirePermission('test-runs:view')
   @Get(':runId')
   @ApiOperation({ summary: 'Get a run with its logs and steps' })
   @ApiResponse({ status: HttpStatus.OK, type: TestRunDetailDto })
@@ -85,6 +89,7 @@ export class RunsController {
     return this.runs.get(projectId, runId);
   }
 
+  @RequirePermission('test-runs:cancel')
   @Post(`:runId/${TEST_RUN_ENDPOINTS.stop}`)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Stop a queued or running run' })
@@ -97,6 +102,7 @@ export class RunsController {
     return this.runs.stop(projectId, runId);
   }
 
+  @RequirePermission('test-results:view')
   @Get(`:runId/${TEST_RUN_ENDPOINTS.artifacts}/:name`)
   @ApiOperation({ summary: 'Download a run artifact: trace, video or screenshot' })
   @ApiResponse({ status: HttpStatus.NOT_FOUND, description: RUN_MESSAGES.artifactNotFound })

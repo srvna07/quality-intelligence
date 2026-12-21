@@ -6,7 +6,6 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
 } from '../tokens/auth';
-import { USER_ROLES } from '../tokens/roles';
 
 export const emailSchema = z
   .string()
@@ -44,6 +43,15 @@ export const userProfileSchema = z.object({
   email: z.string().email(),
   firstName: z.string(),
   lastName: z.string(),
-  role: z.enum(USER_ROLES),
+  isPlatformAdmin: z.boolean(),
+  organization: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    slug: z.string(),
+    logoUrl: z.string().nullable(),
+  }),
+  orgRole: z.object({ id: z.string().uuid(), key: z.string(), name: z.string() }),
+  /** Organisation-level permissions. Project permissions come from the project access route. */
+  permissions: z.array(z.string()),
 });
 export type UserProfile = z.infer<typeof userProfileSchema>;

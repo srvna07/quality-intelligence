@@ -16,7 +16,6 @@ import {
   AI_MESSAGES,
   TEST_CASES_CONTROLLER_PATH,
   TEST_DESIGN_ENDPOINTS,
-  PERMISSIONS,
 } from '@quality-intelligence/shared/tokens';
 import {
   reviewStatusInputSchema,
@@ -46,6 +45,7 @@ import { TestDesignService } from './test-design.service';
 export class TestCasesController {
   constructor(private readonly testDesign: TestDesignService) {}
 
+  @RequirePermission('test-cases:view')
   @Get()
   @ApiOperation({ summary: 'List test cases for the selected project' })
   @ApiResponse({ status: HttpStatus.OK, type: [TestCaseDto] })
@@ -56,6 +56,7 @@ export class TestCasesController {
     return this.testDesign.listTestCases(projectId, query);
   }
 
+  @RequirePermission('test-cases:view')
   @Get(':testCaseId')
   @ApiOperation({ summary: 'Get a test case' })
   @ApiResponse({ status: HttpStatus.OK, type: TestCaseDto })
@@ -66,6 +67,7 @@ export class TestCasesController {
     return this.testDesign.getTestCase(projectId, testCaseId);
   }
 
+  @RequirePermission('test-cases:edit')
   @Patch(':testCaseId')
   @ApiOperation({ summary: 'Edit a test case' })
   @ApiBody({ type: TestCaseInputDto })
@@ -78,7 +80,7 @@ export class TestCasesController {
     return this.testDesign.updateTestCase(projectId, testCaseId, data);
   }
 
-  @RequirePermission(PERMISSIONS.reviewApprove)
+  @RequirePermission('test-cases:approve')
   @Post(`:testCaseId/${TEST_DESIGN_ENDPOINTS.status}`)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Approve, reject or reopen a test case' })

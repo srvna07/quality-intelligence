@@ -41,6 +41,7 @@ import { ReleaseReadinessService } from './release-readiness.service';
 import { InsightsService } from './insights.service';
 import { ReviewService } from './review.service';
 import { TraceabilityService } from './traceability.service';
+import { RequirePermission } from '../auth/permissions.guard';
 
 @ApiTags(QUALITY_CONTROLLER_PATH)
 @ApiBearerAuth()
@@ -59,6 +60,7 @@ export class QualityController {
     private readonly approvals: ApprovalsService,
   ) {}
 
+  @RequirePermission('traceability:view')
   @Get('traceability')
   @ApiOperation({
     summary: 'Requirement-to-test traceability: scenarios, cases, scripts, last run and defects',
@@ -67,6 +69,7 @@ export class QualityController {
     return this.traceability.matrix(projectId);
   }
 
+  @RequirePermission('traceability:view')
   @Get('requirements/:requirementId/coverage')
   @ApiOperation({ summary: 'The latest AI coverage analysis of a requirement' })
   async latestCoverage(
@@ -76,6 +79,7 @@ export class QualityController {
     return { report: await this.coverage.latest(projectId, requirementId) };
   }
 
+  @RequirePermission('traceability:manage', 'ai-workflows:execute')
   @Post('requirements/:requirementId/coverage')
   @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.ACCEPTED)
@@ -95,6 +99,7 @@ export class QualityController {
     );
   }
 
+  @RequirePermission('traceability:manage')
   @Post('requirements/:requirementId/coverage/apply-gap')
   @ApiOperation({ summary: 'Add a suggested gap scenario as a draft for review' })
   @ApiResponse({ status: HttpStatus.CREATED })
@@ -106,6 +111,7 @@ export class QualityController {
     return this.coverage.applyGap(projectId, requirementId, reportId, gapIndex);
   }
 
+  @RequirePermission('test-cases:view')
   @Get('test-cases/:testCaseId/review')
   @ApiOperation({ summary: 'The latest AI quality review of a test case' })
   async latestReview(
@@ -115,6 +121,7 @@ export class QualityController {
     return { review: await this.reviews.latest(projectId, testCaseId) };
   }
 
+  @RequirePermission('test-cases:view', 'ai-workflows:execute')
   @Post('test-cases/:testCaseId/review')
   @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.ACCEPTED)
@@ -130,12 +137,14 @@ export class QualityController {
     });
   }
 
+  @RequirePermission('quality-insights:view')
   @Get('insights')
   @ApiOperation({ summary: 'Quality score, risks and review backlog, with the latest AI briefing' })
   getInsights(@ProjectContext() { projectId }: ProjectContextValue): Promise<QualityInsights> {
     return this.insights.get(projectId);
   }
 
+  @RequirePermission('quality-insights:view', 'ai-workflows:execute')
   @Post('insights/summary')
   @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.ACCEPTED)
@@ -145,6 +154,7 @@ export class QualityController {
     return this.jobs.start(projectId, 'insights', () => this.insights.summarize(projectId));
   }
 
+  @RequirePermission('reports:view')
   @Get('release-readiness')
   @ApiOperation({
     summary: 'Release readiness: deterministic gates and a risk-ranked regression list',
@@ -155,6 +165,7 @@ export class QualityController {
     return this.readiness.assess(projectId);
   }
 
+  @RequirePermission('test-cases:view')
   @Get('approvals')
   @ApiOperation({ summary: 'Everything waiting for a person: drafts, script fixes and defects' })
   approvalQueue(@ProjectContext() { projectId }: ProjectContextValue): Promise<ApprovalQueue> {

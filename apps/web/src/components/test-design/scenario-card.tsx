@@ -86,7 +86,13 @@ export function ScenarioCard({
           </Button>
         )}
       </Box>
-      <ReviewActions status={scenario.status} disabled={busy} onStatus={onStatus} onEdit={onEdit} />
+      <ReviewActions
+        status={scenario.status}
+        disabled={busy}
+        onStatus={onStatus}
+        onEdit={onEdit}
+        approvePermission="scenarios:approve"
+      />
     </Paper>
   );
 }

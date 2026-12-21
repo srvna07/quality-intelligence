@@ -4,7 +4,7 @@ import CheckCircleOutline from '@mui/icons-material/CheckCircleOutline';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import HighlightOff from '@mui/icons-material/HighlightOff';
 import Undo from '@mui/icons-material/Undo';
-import { PERMISSIONS, type ReviewStatus } from '@quality-intelligence/shared/tokens';
+import { type PermissionKey, type ReviewStatus } from '@quality-intelligence/shared/tokens';
 import { messages } from '../../config/messages';
 import { useAuthUser } from '../../store';
 import { reviewActionsSx } from './test-design-styles';
@@ -14,11 +14,19 @@ export interface ReviewActionsProps {
   disabled: boolean;
   onStatus: (status: ReviewStatus) => void;
   onEdit: () => void;
+  /** Scenarios and test cases have their own approval permission. */
+  approvePermission?: PermissionKey;
 }
 
-export function ReviewActions({ status, disabled, onStatus, onEdit }: ReviewActionsProps) {
+export function ReviewActions({
+  status,
+  disabled,
+  onStatus,
+  onEdit,
+  approvePermission = 'test-cases:approve',
+}: ReviewActionsProps) {
   const { can } = useAuthUser();
-  const canReview = can(PERMISSIONS.reviewApprove);
+  const canReview = can(approvePermission);
 
   return (
     <Box sx={reviewActionsSx}>
