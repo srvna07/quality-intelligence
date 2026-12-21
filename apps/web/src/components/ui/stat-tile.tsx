@@ -21,8 +21,6 @@ export function StatTile({ label, value, accent, progress, hint }: StatTileProps
         border: 1,
         borderColor: 'divider',
         bgcolor: 'background.paper',
-        borderTop: 4,
-        borderTopColor: `pastel.${accent}.dark`,
         minWidth: 0,
       }}
     >
