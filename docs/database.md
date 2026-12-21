@@ -1,0 +1,35 @@
+# Database and migrations
+
+PostgreSQL with Prisma (`apps/api/prisma/schema.prisma`).
+
+## Commands
+
+```bash
+pnpm db:up                                                # start PostgreSQL (and the gateway) in Docker
+pnpm --filter @quality-intelligence/api db:migrate        # development: apply and create migrations
+pnpm --filter @quality-intelligence/api exec prisma migrate deploy   # production: apply only
+pnpm --filter @quality-intelligence/api db:seed           # admin user and skills; never overwrites edits
+```
+
+## Main tables
+
+| Area | Tables |
+|---|---|
+| Accounts | `users` (with `failed_login_count`, `locked_until`, `last_login_at`), refresh sessions, `api_tokens` |
+| Projects | projects, environments (encrypted test passwords) |
+| Requirements | `requirements` with `source`, `integration_id`, `external_id`, `work_item_type`, `external_state`, `external_updated_at`, `comments` and `relations` (JSON); unique per project, integration and external id |
+| Integrations | `integrations` (provider, config JSON, encrypted token, status, account, sync summary) |
+| Test design | analyses, scenarios, test cases, skills and skill versions |
+| Automation | scripts and versions, runs, healing proposals |
+| Quality | `coverage_reports`, `test_case_reviews`, `work_item_assessments`, `failure_analyses`, `insight_reports` |
+| Defects | `defects` (severity, priority, status, origin, integration, external id and URL, raised at) |
+| Operations | `ai_jobs` (status, result, error, model, calls, tokens, duration), audit log |
+
+## Migrations added in this upgrade
+
+| Migration | Changes |
+|---|---|
+| `20261221000000_quality_intelligence` | Login lockout fields, API tokens, durable AI jobs, coverage reports, test case reviews, failure analyses, defects, insight reports |
+| `20261221010000_integrations` | Integrations, GitHub as a requirement source, work item fields on requirements, tracker fields on defects, work item assessments. **Data migration**: each row of the old `azure_devops_connections` table becomes an Azure DevOps integration with the same id and its encrypted PAT unchanged; Azure requirements are linked to it; then the old table is dropped |
+
+Both migrations only add columns with defaults or nullable columns, so they apply to a populated database without downtime for reads. Back up before running them in production, as with any migration.

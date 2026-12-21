@@ -1,0 +1,17 @@
+{
+  "score": 84,
+  "verdict": "ready",
+  "summary": "A clear, traceable case with observable expected results.",
+  "dimensions": [
+    { "name": "Clarity", "score": 90, "comment": "Title and steps are clear." },
+    { "name": "Verifiability", "score": 85, "comment": "Expected results are observable." },
+    { "name": "Atomicity", "score": 90, "comment": "Tests one behaviour." },
+    { "name": "Data", "score": 75, "comment": "Todo text is given." },
+    { "name": "Traceability", "score": 85, "comment": "Covers the add-todo criterion." },
+    { "name": "Automation readiness", "score": 80, "comment": "The textbox is named." }
+  ],
+  "issues": [
+    { "severity": "low", "message": "State the exact todo text in test data.", "stepNumber": null }
+  ],
+  "suggestions": ["Add test data: field 'Todo', value 'Buy milk'."]
+}

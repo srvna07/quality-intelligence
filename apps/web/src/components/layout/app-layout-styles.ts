@@ -8,7 +8,7 @@ const SIDEBAR_COLLAPSED_WIDTH = 76;
 const NAV_ITEM_MIN_HEIGHT = 48;
 const NAV_ICON_TILE_SIZE = 34;
 const TOP_BAR_LOGO_HEIGHT = 40;
-const CONTENT_MAX_WIDTH = 1200;
+const CONTENT_MAX_WIDTH = 1440;
 const CONTEXT_SWITCHER_MAX_WIDTH_SM = 160;
 const CONTEXT_SWITCHER_MAX_WIDTH_MD = 360;
 const GLASS_OPACITY = 0.78;
@@ -94,10 +94,21 @@ export const sidebarSx = (collapsed: boolean): SxProps<Theme> => {
 
 export const navListSx: SxProps<Theme> = {
   px: 1.5,
-  py: 2,
+  py: 0.75,
   display: 'flex',
   flexDirection: 'column',
-  gap: 0.75,
+  gap: 0.25,
+};
+
+export const navSectionSx: SxProps<Theme> = {
+  bgcolor: 'transparent',
+  lineHeight: 2.25,
+  px: 1,
+  fontSize: '0.7rem',
+  fontWeight: 700,
+  letterSpacing: '0.06em',
+  textTransform: 'uppercase',
+  color: 'text.secondary',
 };
 
 export const navIconTileSx = (accent: PastelKey): SxProps<Theme> => ({

@@ -168,10 +168,10 @@ describe('requirements, Azure DevOps and skills', () => {
         azureProject: 'Shop',
         hasPat: true,
       });
-      const row = await ctx.prisma.azureDevOpsConnection.findUniqueOrThrow({
-        where: { projectId },
+      const row = await ctx.prisma.integration.findFirstOrThrow({
+        where: { projectId, provider: 'azure_devops' },
       });
-      expect(row.patEncrypted).not.toContain('secret-pat');
+      expect(row.secretEncrypted).not.toContain('secret-pat');
     });
 
     it('imports user stories by query, skips other types and updates on re-import', async () => {

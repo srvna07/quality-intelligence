@@ -20,6 +20,7 @@ import type { RunArtifact } from '@quality-intelligence/shared/types';
 import { LoadErrorAlert } from '../components/load-error-alert';
 import { PageHeader } from '../components/page-header';
 import { RunStatusChip } from '../components/runs/run-status-chip';
+import { InvestigationPanel } from '../components/quality/investigation-panel';
 import { QiLoader } from '../components/qi-loader';
 import { messages } from '../config/messages';
 import { SCRIPT_TAB_PARAM } from '../config/routes';
@@ -213,6 +214,8 @@ export default function TestRunDetailPage() {
               </Box>
             </Box>
           )}
+
+          {(status === 'failed' || status === 'error') && <InvestigationPanel runId={runId} />}
 
           <Box sx={panelSx}>
             <Typography variant="subtitle2" gutterBottom>

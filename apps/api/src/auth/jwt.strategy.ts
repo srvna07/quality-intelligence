@@ -6,6 +6,7 @@ import type { UserProfile } from '@quality-intelligence/shared/types';
 import { PrismaService } from '../prisma/prisma.service';
 import { getJwtOptions } from '../common/config/jwt.config';
 import { JWT_ALGORITHM } from '../common/constants';
+import { setCurrentUserId } from '../common/logging/request-context';
 
 export interface JwtPayload {
   sub: string;
@@ -32,6 +33,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!user) {
       throw new UnauthorizedException(AUTH_ERROR_MESSAGES.userInactive);
     }
+    setCurrentUserId(user.id);
     return user;
   }
 }

@@ -25,7 +25,7 @@ import {
 } from '@quality-intelligence/shared/types';
 import { z } from 'zod';
 import { PrismaService } from '../prisma/prisma.service';
-import { GeminiService } from '../ai/gemini.service';
+import { LlmService } from '../ai/llm.service';
 import { buildInputPrompt, SkillPromptService } from '../ai/skill-prompt.service';
 import { InFlightLock } from '../common/utils/in-flight-lock';
 import { runArtifactPath, TRACE_ARTIFACT_NAME } from '../common/utils/run-artifacts';
@@ -142,7 +142,7 @@ export class ScriptsService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly gemini: GeminiService,
+    private readonly llm: LlmService,
     private readonly prompts: SkillPromptService,
     private readonly planner: ScriptPlannerService,
     private readonly projects: ProjectsService,
@@ -218,7 +218,7 @@ export class ScriptsService {
         SKILL_SLUGS.playwrightPythonScript,
         'playwrightScript',
       );
-      const output = await this.gemini.generateJson({
+      const output = await this.llm.generateJson({
         label: 'script generator',
         system: prompt.system,
         prompt: buildInputPrompt({
@@ -279,7 +279,7 @@ export class ScriptsService {
       this.assertReachable(exploration.blockedStatus, environment.baseUrl);
 
       const prompt = await this.prompts.load(SKILL_SLUGS.testHealing, 'testHealing');
-      const output = await this.gemini.generateJson({
+      const output = await this.llm.generateJson({
         label: 'script healer',
         system: prompt.system,
         prompt: buildInputPrompt({

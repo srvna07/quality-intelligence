@@ -8,7 +8,10 @@ import Tooltip from '@mui/material/Tooltip';
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import Logout from '@mui/icons-material/Logout';
-import { BRAND_NAME } from '@quality-intelligence/shared/tokens';
+import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
+import { Link as RouterLink } from 'react-router-dom';
+import { ACCOUNT_ROUTE, BRAND_NAME } from '@quality-intelligence/shared/tokens';
+import { qualityMessages } from '../../config/quality-messages';
 import { assets } from '../../config/assets';
 import { messages } from '../../config/messages';
 import { useSignOut } from '../../lib/use-sign-out';
@@ -43,6 +46,15 @@ export function AppTopBar({ leading, trailing }: AppTopBarProps) {
           <Tooltip title={modeLabel}>
             <IconButton aria-label={modeLabel} onClick={toggle}>
               {mode === 'dark' ? <LightModeOutlined /> : <DarkModeOutlined />}
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={qualityMessages.account.title}>
+            <IconButton
+              component={RouterLink}
+              to={ACCOUNT_ROUTE}
+              aria-label={qualityMessages.account.title}
+            >
+              <ManageAccountsOutlined />
             </IconButton>
           </Tooltip>
           <Button variant="outlined" startIcon={<Logout />} onClick={signOut}>

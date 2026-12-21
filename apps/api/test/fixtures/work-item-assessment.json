@@ -1,0 +1,19 @@
+{
+  "summary": "Adding todos is clear, but nothing says what happens with an empty todo.",
+  "riskLevel": "medium",
+  "riskFactors": ["Core flow of the app", "No negative criteria"],
+  "acceptanceCriteria": {
+    "present": true,
+    "testable": true,
+    "issues": ["No criterion for an empty todo"],
+    "suggestedCriteria": [
+      "Given the new todo field is empty, when I press Enter, then no todo is added"
+    ]
+  },
+  "defectSignals": [],
+  "rootCauseHypotheses": [],
+  "recommendations": [
+    "Add a criterion for empty input",
+    "Generate scenarios including the negative path"
+  ]
+}

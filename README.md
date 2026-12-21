@@ -1,46 +1,66 @@
 # Quality Intelligence
 
-An AI QA agent that turns Azure DevOps or manual user stories into test scenarios, test cases and Playwright Python scripts, then runs them with a live browser preview and proposes fixes when they fail.
+An AI quality intelligence platform for QA teams. It pulls requirements from GitHub and Azure DevOps (or takes them by hand), turns them into reviewed test scenarios, test cases and Playwright Python scripts, runs them with a live browser preview, investigates failures, drafts defects and raises approved bugs back in the tracker the requirement came from.
+
+AI runs on Google Gemini through a LiteLLM gateway. A Gemini API key is all you need; no OpenAI account is required.
+
+## What it does
+
+| Area | Capability |
+|---|---|
+| Requirements | Manual entry, GitHub issues, Azure DevOps Epics, Features, User Stories, PBIs, Tasks and Bugs, with descriptions, acceptance criteria, comments, labels, priority, state and relations. |
+| Test design | AI requirement analysis, scenarios and test cases, each validated against a shared schema and reviewed by a human before the next step. |
+| Quality analysis | Traceability matrix, AI acceptance criteria coverage and gap analysis (gaps become draft scenarios), test case quality review, work item risk assessment. |
+| Automation | Playwright MCP explores the target environment and writes a pytest script; runs stream a live screencast and logs. |
+| Failures | A LangGraph agent gathers evidence, classifies the failure, separates flaky runs from real defects, proposes a script fix or drafts a defect. |
+| Defects | Approval workflow, AI duplicate detection against the tracker and local defects, one-click bug creation in GitHub or Azure DevOps with steps, expected and actual results, severity, priority and a link to the source requirement. |
+| Insights | Quality score (coverage, pass rate, stability, review health), flaky, failing and stale scripts, and an AI briefing. |
+| Platform | Roles, user administration, login lockout, audit trail, AI job history with token use, personal access tokens and a read-only MCP server for MCP clients. |
 
 ## How it fits together
 
 | Package | What it is |
 |---|---|
-| `apps/api` | NestJS 10 + Prisma 5 (PostgreSQL). Auth, projects, requirements, skills, the Gemini pipeline, Playwright MCP planner, script versions, the run queue and the live WebSocket. |
+| `apps/api` | NestJS 10 + Prisma 5 (PostgreSQL). Auth, projects, requirements, integrations, AI pipeline, quality analysis, defects, the run queue, live WebSocket and the MCP server. |
 | `apps/web` | React 19 + Vite + MUI 6, Redux Toolkit, TanStack Query, React Hook Form. |
+| `apps/llm-gateway` | LiteLLM proxy. Holds the Gemini key and exposes an OpenAI-compatible endpoint to the API only. |
 | `apps/runner` | Python worker (pytest + Playwright). The API starts one isolated process per run. |
-| `packages/shared` | Zod schemas, tokens (routes, messages, roles) and the MUI theme used by both apps. |
-| `skills/` | The SKILL.md files seeded into the database. Edit them in the app afterwards; every edit is a new version. |
+| `apps/e2e` | Playwright browser journeys with axe-core accessibility checks. |
+| `packages/shared` | Zod schemas, tokens (routes, messages, roles) and the theme used by the API and web app. |
+| `skills/` | SKILL.md prompts seeded into the database. Edit them in the app; every edit is a new version. |
 
-The pipeline: requirement → analysis → scenarios → test cases (each step uses its active skill plus `qa-standards` as the system prompt and is validated by a shared Zod schema) → approved test case → Playwright MCP explores the selected environment → pytest script → run with live screencast → on failure, trace + re-exploration → fix proposal shown as a diff for approval.
+More detail is in [docs/](docs/README.md): architecture, configuration, the AI gateway, integrations, AI agents, the API, the MCP server, database, testing, deployment and troubleshooting.
 
 ## Requirements
 
 - Node.js 24 and pnpm 9 (`corepack enable`)
-- Python 3.11 or newer
-- Docker Desktop (for PostgreSQL)
+- Python 3.11 or newer (runner and gateway)
+- Docker (PostgreSQL and, optionally, the gateway)
+- A Google Gemini API key from https://aistudio.google.com/app/apikey
 
-## Setup
+## Quick start
 
 ```bash
 pnpm install
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
+cp apps/llm-gateway/.env.example apps/llm-gateway/.env
 ```
 
-Fill in `apps/api/.env`. Every value is validated at startup and the API refuses to start with a clear list of what is wrong.
+1. In `apps/llm-gateway/.env`, set `GEMINI_API_KEY` and a random `LITELLM_MASTER_KEY` that starts with `sk-`.
+2. In `apps/api/.env`, set the database values, `JWT_SECRET`, `ENCRYPTION_KEY`, and `LLM_API_KEY` to the same value as `LITELLM_MASTER_KEY`. See [docs/configuration.md](docs/configuration.md) for every setting.
+3. Install the browser runner (see below), then:
 
-| Setting | Notes |
-|---|---|
-| `POSTGRES_*`, `DATABASE_URL`, `TEST_DATABASE_URL` | Local database and a separate `_test` database for the automated tests. |
-| `JWT_SECRET` | At least 32 characters. |
-| `ENCRYPTION_KEY` | 32 random bytes, base64: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Encrypts environment passwords and Azure PATs. |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Server side only; never sent to the browser. AI steps return 503 until the key is set. |
-| `PLAYWRIGHT_BROWSERS_PATH`, `RUNNER_DIR`, `RUNNER_PYTHON`, `RUN_ARTIFACTS_DIR` | Browser and runner locations (inside the repo by default). |
-| `RUNNER_MAX_CONCURRENCY`, `RUN_TIMEOUT_SECONDS`, `RATE_LIMIT_MAX_REQUESTS`, `LOG_FORMAT` | Tuning. Use `LOG_FORMAT=json` in hosted environments. |
-| `SEED_USER_*`, `SKILLS_DIR` | The first admin account and the skills folder. |
+```bash
+pnpm db:up                                              # PostgreSQL and the LiteLLM gateway in Docker
+pnpm --filter @quality-intelligence/api db:migrate      # apply migrations
+pnpm --filter @quality-intelligence/api db:seed         # admin user + skills
+pnpm dev                                                # API on 6002, web app on 6001
+```
 
-`apps/web/.env` needs `VITE_API_URL` (the API address) and `WEB_PORT` (must match `CORS_ORIGIN`).
+Without Docker for the gateway, run `pnpm llm:install` once and `pnpm llm:start` in its own terminal.
+
+Sign in with the seed user, choose or create a project and environment, then connect GitHub or Azure DevOps on the Integrations page.
 
 ### Browsers and the Python runner
 
@@ -54,31 +74,10 @@ PLAYWRIGHT_BROWSERS_PATH=../../.playwright-browsers .venv/Scripts/python -m play
 
 The Playwright MCP planner uses the same Chromium folder.
 
-### Database and seed
-
-```bash
-pnpm db:up                                              # PostgreSQL in Docker
-pnpm --filter @quality-intelligence/api db:migrate      # apply migrations
-pnpm --filter @quality-intelligence/api db:seed         # admin user + skills from /skills
-```
-
-The seed only creates what is missing, so it never overwrites edited skills.
-
-## Run
-
-```bash
-pnpm dev
-```
-
-This builds the shared package, starts PostgreSQL, then runs the API (`PORT`, default 6002) and the web app (`WEB_PORT`, default 6001). Sign in with the seed user, then choose or create a project and environment.
-
-- Swagger: set `SWAGGER_ENABLED=true` and open `http://localhost:6002/api/docs`.
-- Health: `GET /health` (liveness) and `GET /health/ready` (database, runner, browsers).
-
 ### Docker
 
 ```bash
-pnpm app:up      # postgres + api (with the Python worker and Chromium inside) + web on nginx
+pnpm app:up      # postgres + gateway + api (with the Python worker and Chromium) + web on nginx
 pnpm app:down
 ```
 
@@ -88,11 +87,11 @@ Set `RUN_SEED=true` for the first start to seed the database inside the containe
 
 | Action | Admin | QA lead | Tester |
 |---|---|---|---|
-| Delete projects and environments, read the audit log | ✓ | | |
-| Manage projects, environments and the Azure connection | ✓ | ✓ | |
+| Manage users, delete projects and environments, read the audit log | ✓ | | |
+| Manage projects, environments and integrations | ✓ | ✓ | |
 | Edit, activate, deactivate and roll back skills | ✓ | ✓ | |
-| Approve or reject scenarios, test cases and healing fixes | ✓ | ✓ | |
-| Read everything, write requirements, generate, edit and run | ✓ | ✓ | ✓ |
+| Approve scenarios, test cases, healing fixes and defects; raise bugs in trackers | ✓ | ✓ | |
+| Read everything, write requirements, run AI analysis, generate, edit and run tests, log defects | ✓ | ✓ | ✓ |
 
 ## Test
 
@@ -102,15 +101,16 @@ pnpm typecheck
 pnpm build
 pnpm test          # API unit + e2e (uses TEST_DATABASE_URL), web component tests
 pnpm test:e2e      # Playwright browser journeys
+pnpm --filter @quality-intelligence/api test:smoke   # real Gemini call through the gateway
 ```
 
-The API e2e suite empties `TEST_DATABASE_URL` before each file and refuses to run if that database name does not end in `_test`. Gemini and Azure DevOps are replaced with recorded fixtures (`apps/api/test/fixtures`); the Python runner really executes against a small local page.
+The automated tests never call Gemini, GitHub or Azure DevOps: the model is replaced at the gateway boundary with recorded fixtures, and the trackers with in-process fakes of their REST APIs. See [docs/testing.md](docs/testing.md).
 
-`pnpm test:e2e` starts the web app on port 6021 and a fixture-backed API on port 6022 (`apps/api/test/e2e-server.ts`, same `_test` database guard), then runs every journey in `apps/e2e/tests` with axe-core WCAG 2.1 AA checks. Screenshots and traces go to `apps/e2e/test-results/` (ignored); open the HTML report with `pnpm --filter @quality-intelligence/e2e exec playwright show-report`. Stop any dev server using those ports first.
+## Security
 
-## Security notes
+- Tracker tokens, Azure PATs and environment passwords are AES-256-GCM encrypted at rest and never returned by the API, logged or stored in the browser.
+- The Gemini key lives only in the gateway. The API authenticates to the gateway with a separate key; the web app talks to neither.
+- Untrusted text (work items, comments, page content, logs) is sanitised and fenced as data in every prompt, injection attempts are logged, and the browser planner can only call an allow-list of tools on the selected environment's origin.
+- Login lockout after repeated failures, rate limits on login and AI routes, role checks on every write, and an audit trail of changes, sign-ins and denied actions.
 
-- Environment passwords and Azure PATs are AES-256-GCM encrypted and never returned by the API.
-- Gemini never sees credentials: the planner types `{{TEST_USERNAME}}` and `{{TEST_PASSWORD}}` and the API substitutes them only when driving the browser. Browser navigation is limited to the selected environment origin.
-- Runner and MCP child processes get a minimal environment without API secrets, and the test password is redacted from run logs.
-- Every successful create, edit and delete is written to the audit log (routes and ids only, never request bodies).
+See [docs/architecture.md](docs/architecture.md#security) for the full list.

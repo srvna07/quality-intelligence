@@ -101,8 +101,11 @@ export class TestScenariosController {
     @ProjectContext() { projectId }: ProjectContextValue,
     @Param('scenarioId', ParseUUIDPipe) scenarioId: string,
   ): Promise<AiJob> {
-    return this.jobs.start(projectId, 'testCases', () =>
-      this.testDesign.generateTestCases(projectId, scenarioId),
+    return this.jobs.start(
+      projectId,
+      'testCases',
+      () => this.testDesign.generateTestCases(projectId, scenarioId),
+      { subjectId: scenarioId },
     );
   }
 }

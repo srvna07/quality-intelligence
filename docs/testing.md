@@ -1,0 +1,27 @@
+# Testing
+
+| Layer | Where | Run |
+|---|---|---|
+| Unit | `apps/api/src/**/*.spec.ts` (LLM client, prompt safety, connectors helpers, quality maths, graph routing) | `pnpm --filter @quality-intelligence/api test` |
+| API integration and e2e | `apps/api/test/e2e/*.e2e-spec.ts`, real NestJS app, real PostgreSQL (`TEST_DATABASE_URL`), real Python runner | same |
+| Web components and pages | `apps/web/src/**/*.test.tsx` with Testing Library | `pnpm --filter @quality-intelligence/web test` |
+| Browser journeys and accessibility | `apps/e2e/tests` (Playwright + axe-core WCAG 2.1 AA) | `pnpm test:e2e` |
+| Real model smoke test | `apps/api/test/smoke` | `pnpm --filter @quality-intelligence/api test:smoke` |
+
+`pnpm test` runs the first three.
+
+## Doubles at the boundaries only
+
+- **Model**: `test/helpers/fake-ai.ts` replaces `LlmService` with recorded, schema-valid fixtures from `test/fixtures`. Everything above it (skills, prompts, validation, jobs, persistence, LangGraph routing) runs for real. Tests also assert that prompts carry the untrusted-input policy.
+- **Trackers**: the integrations e2e suite swaps `fetch` for in-process fakes of the GitHub and Azure DevOps REST APIs, including pagination, rate limits, auth failures, comments, relations and bug creation, so connectors, sync, duplicate detection and bug raising are exercised end to end.
+- **Browser**: the runner really runs pytest and Playwright against a small local page.
+
+The e2e suite refuses to run unless the database name ends in `_test`, and empties it before each file.
+
+## Security tests
+
+Covered in the e2e suites: role checks and audited denials, login lockout and audit entries without passwords, tokens never returned by integration endpoints, encrypted storage, MCP token rejection (missing, revoked, expired, deactivated user), read-only MCP tools, planner tool allow-list, and prompt-injection sanitising.
+
+## Known environment limits
+
+Five API tests need Chromium (real runs, healing rerun, dashboard pass rate, readiness check, and a queued-run stop that depends on run timing). They pass where Playwright's Chromium is installed.

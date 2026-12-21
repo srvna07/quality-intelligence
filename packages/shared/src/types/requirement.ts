@@ -55,15 +55,39 @@ export const requirementSchema = z.object({
   source: requirementSourceSchema,
   externalId: z.string().nullable(),
   externalUrl: z.string().nullable(),
+  integrationId: z.string().uuid().nullable().optional(),
+  workItemType: z.string().nullable().optional(),
+  externalState: z.string().nullable().optional(),
+  externalUpdatedAt: z.coerce.date().nullable().optional(),
+  comments: z
+    .array(
+      z.object({ author: z.string(), body: z.string(), createdAt: z.coerce.date().nullable() }),
+    )
+    .optional(),
+  relations: z
+    .array(
+      z.object({
+        type: z.string(),
+        externalId: z.string(),
+        title: z.string().nullable(),
+        url: z.string().nullable(),
+      }),
+    )
+    .optional(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });
 export type Requirement = z.infer<typeof requirementSchema>;
+export type WorkItemComment = NonNullable<Requirement['comments']>[number];
+export type WorkItemRelation = NonNullable<Requirement['relations']>[number];
 
 export const requirementListSchema = z.array(requirementSchema);
 
 export const requirementListQuerySchema = z.object({
   search: z.string().trim().max(REQUIREMENT_SEARCH_MAX_LENGTH).optional(),
+  source: requirementSourceSchema.optional(),
+  integrationId: z.string().uuid().optional(),
+  workItemType: z.string().trim().max(100).optional(),
 });
 export type RequirementListQuery = z.infer<typeof requirementListQuerySchema>;
 

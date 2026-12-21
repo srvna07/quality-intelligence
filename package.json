@@ -1,7 +1,7 @@
 {
   "name": "quality-intelligence",
   "version": "0.1.0",
-  "description": "AI QA agent that turns user stories into test scenarios, test cases and Playwright scripts",
+  "description": "AI quality intelligence platform: requirements from GitHub and Azure DevOps to tests, Playwright automation, failure investigation and quality insights",
   "private": true,
   "packageManager": "pnpm@9.15.0",
   "engines": {
@@ -22,7 +22,10 @@
     "app:up": "docker compose --env-file apps/api/.env --env-file apps/web/.env --profile app up -d --build",
     "app:down": "docker compose --env-file apps/api/.env --env-file apps/web/.env --profile app down",
     "test": "pnpm build:shared && pnpm -r test",
-    "test:e2e": "pnpm build:shared && pnpm --filter @quality-intelligence/e2e test:e2e"
+    "test:e2e": "pnpm build:shared && pnpm --filter @quality-intelligence/e2e test:e2e",
+    "llm:install": "node apps/llm-gateway/scripts/gateway.mjs install",
+    "llm:start": "node apps/llm-gateway/scripts/gateway.mjs start",
+    "dev:llm": "node apps/llm-gateway/scripts/gateway.mjs start"
   },
   "pnpm": {
     "overrides": {

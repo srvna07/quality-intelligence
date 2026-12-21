@@ -7,6 +7,7 @@ import CodeOutlined from '@mui/icons-material/CodeOutlined';
 import { REVIEW_STATUS_ACCENTS, type ReviewStatus } from '@quality-intelligence/shared/tokens';
 import type { TestCase } from '@quality-intelligence/shared/types';
 import { messages } from '../../config/messages';
+import { TestCaseReview } from '../quality/test-case-review';
 import { ReviewActions } from './review-actions';
 import { AiLabel, PriorityChip, StatusChip } from './review-chips';
 import {
@@ -101,6 +102,7 @@ export function TestCaseCard({
           </Button>
         </Box>
       )}
+      <TestCaseReview testCaseId={testCase.id} />
       <ReviewActions status={testCase.status} disabled={busy} onStatus={onStatus} onEdit={onEdit} />
     </Paper>
   );

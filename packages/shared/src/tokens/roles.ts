@@ -13,6 +13,7 @@ export const PERMISSIONS = {
   skillsManage: 'skills.manage',
   reviewApprove: 'review.approve',
   auditRead: 'audit.read',
+  usersManage: 'users.manage',
 } as const;
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
 

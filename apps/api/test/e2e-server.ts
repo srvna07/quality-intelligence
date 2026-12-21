@@ -19,8 +19,8 @@ async function start() {
   const prisma = new PrismaClient();
   await resetTestDatabase(prisma);
   await prisma.$disconnect();
-  const { app, gemini } = await createFakeAiApp(true);
-  gemini.delayMs = serverEnv.E2E_AI_DELAY_MS;
+  const { app, llm } = await createFakeAiApp(true);
+  llm.delayMs = serverEnv.E2E_AI_DELAY_MS;
   await app.listen(serverEnv.E2E_API_PORT, LISTEN_HOST);
 }
 

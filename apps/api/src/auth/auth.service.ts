@@ -1,13 +1,19 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { AUTH_ERROR_MESSAGES } from '@quality-intelligence/shared/tokens';
 import type { LoginInput } from '@quality-intelligence/shared/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import { getConfig } from '../common/config/env.config';
+import { MINUTE_MS } from '../common/constants';
 import { getRefreshTokenTtlMs } from '../common/config/auth-cookie.config';
 import { REFRESH_TOKEN_BYTES, REFRESH_TOKEN_REUSE_GRACE_MS } from '../common/constants';
 import { generateToken, hashToken } from '../common/utils/token.util';
 import type { JwtPayload } from './jwt.strategy';
+
+// A valid bcrypt hash of a random value, used to keep timing equal for unknown emails.
+const DUMMY_HASH = '$2b$12$a8DUTdAyPt7CsCY0OrI7kuvP.QgNypjSvEZBYA.kcVVm2pmYjMmEa';
 
 export interface AuthSession {
   accessToken: string;
@@ -21,23 +27,72 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly audit: AuditService,
   ) {}
 
   async login(dto: LoginInput): Promise<AuthSession> {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
-      select: { id: true, email: true, passwordHash: true, deletedAt: true },
+      select: {
+        id: true,
+        email: true,
+        passwordHash: true,
+        deletedAt: true,
+        failedLoginCount: true,
+        lockedUntil: true,
+      },
     });
     if (!user || user.deletedAt) {
+      // Compare anyway so unknown emails take as long as known ones.
+      await bcrypt.compare(dto.password, DUMMY_HASH);
+      this.recordLogin(null, HttpStatus.UNAUTHORIZED);
       throw new UnauthorizedException(AUTH_ERROR_MESSAGES.invalidCredentials);
+    }
+    const now = new Date();
+    if (user.lockedUntil && user.lockedUntil > now) {
+      this.recordLogin(user.id, HttpStatus.UNAUTHORIZED, 'locked');
+      throw new UnauthorizedException(AUTH_ERROR_MESSAGES.accountLocked);
     }
 
     const isMatch = await bcrypt.compare(dto.password, user.passwordHash);
     if (!isMatch) {
+      await this.registerFailure(user.id, user.failedLoginCount, now);
+      this.recordLogin(user.id, HttpStatus.UNAUTHORIZED);
       throw new UnauthorizedException(AUTH_ERROR_MESSAGES.invalidCredentials);
     }
 
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now },
+    });
+    this.recordLogin(user.id, HttpStatus.OK);
     return (await this.startSession(user.id, user.email)).session;
+  }
+
+  /** Locks the account for a while after too many wrong passwords in a row. */
+  private async registerFailure(userId: string, previous: number, now: Date): Promise<void> {
+    const { LOGIN_MAX_FAILED_ATTEMPTS, LOGIN_LOCKOUT_MINUTES } = getConfig();
+    const failures = previous + 1;
+    const locks = failures >= LOGIN_MAX_FAILED_ATTEMPTS;
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: locks
+        ? {
+            failedLoginCount: 0,
+            lockedUntil: new Date(now.getTime() + LOGIN_LOCKOUT_MINUTES * MINUTE_MS),
+          }
+        : { failedLoginCount: failures },
+    });
+    if (locks) this.logger.warn(`Account ${userId} locked after ${failures} failed sign-ins`);
+  }
+
+  private recordLogin(userId: string | null, statusCode: number, suffix?: string): void {
+    this.audit.record({
+      action: suffix ? `AuthController.login.${suffix}` : 'AuthController.login',
+      userId,
+      route: '/api/v1/auth/login',
+      statusCode,
+    });
   }
 
   async refresh(refreshToken: string): Promise<AuthSession> {

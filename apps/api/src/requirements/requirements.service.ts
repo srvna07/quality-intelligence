@@ -1,5 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import type { Prisma, Requirement as RequirementRow } from '@prisma/client';
+import { requirementSchema } from '@quality-intelligence/shared/types';
+import type { RequirementSource } from '@quality-intelligence/shared/tokens';
+import type { ExternalWorkItem } from '../integrations/connectors/connector.types';
 import { REQUIREMENT_MESSAGES } from '@quality-intelligence/shared/tokens';
 import type {
   Requirement,
@@ -8,10 +11,14 @@ import type {
 } from '@quality-intelligence/shared/types';
 import { PrismaService } from '../prisma/prisma.service';
 
-export interface ExternalRequirement extends RequirementData {
-  externalId: string;
-  externalUrl: string;
-}
+const commentsSchema = requirementSchema.shape.comments.unwrap().catch([]);
+const relationsSchema = requirementSchema.shape.relations.unwrap().catch([]);
+
+export const toRequirement = (row: RequirementRow): Requirement => ({
+  ...row,
+  comments: commentsSchema.parse(row.comments),
+  relations: relationsSchema.parse(row.relations),
+});
 
 export interface ExternalUpsertResult {
   created: number;
@@ -19,14 +26,15 @@ export interface ExternalUpsertResult {
   requirements: Requirement[];
 }
 
-const EXTERNAL_SOURCE = 'azure_devops';
-
 @Injectable()
 export class RequirementsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  list(projectId: string, { search }: RequirementListQuery): Promise<Requirement[]> {
-    const where: Prisma.RequirementWhereInput = { projectId };
+  async list(
+    projectId: string,
+    { search, source, integrationId, workItemType }: RequirementListQuery,
+  ): Promise<Requirement[]> {
+    const where: Prisma.RequirementWhereInput = { projectId, source, integrationId, workItemType };
     if (search) {
       where.OR = [
         { title: { contains: search, mode: 'insensitive' } },
@@ -35,7 +43,8 @@ export class RequirementsService {
         { tags: { has: search } },
       ];
     }
-    return this.prisma.requirement.findMany({ where, orderBy: { updatedAt: 'desc' } });
+    const rows = await this.prisma.requirement.findMany({ where, orderBy: { updatedAt: 'desc' } });
+    return rows.map(toRequirement);
   }
 
   async get(projectId: string, requirementId: string): Promise<Requirement> {
@@ -43,11 +52,11 @@ export class RequirementsService {
       where: { id: requirementId, projectId },
     });
     if (!requirement) throw new NotFoundException(REQUIREMENT_MESSAGES.notFound);
-    return requirement;
+    return toRequirement(requirement);
   }
 
-  create(projectId: string, data: RequirementData): Promise<Requirement> {
-    return this.prisma.requirement.create({ data: { ...data, projectId } });
+  async create(projectId: string, data: RequirementData): Promise<Requirement> {
+    return toRequirement(await this.prisma.requirement.create({ data: { ...data, projectId } }));
   }
 
   async update(
@@ -56,36 +65,50 @@ export class RequirementsService {
     data: Partial<RequirementData>,
   ): Promise<Requirement> {
     await this.get(projectId, requirementId);
-    return this.prisma.requirement.update({ where: { id: requirementId }, data });
+    return toRequirement(
+      await this.prisma.requirement.update({ where: { id: requirementId }, data }),
+    );
   }
 
+  /**
+   * Creates or updates work items synced from a tracker, keyed by integration and external id.
+   * Text the team edited here is overwritten on the next sync, as the tracker is the source.
+   */
   async upsertExternal(
     projectId: string,
-    items: ExternalRequirement[],
+    integrationId: string,
+    source: Exclude<RequirementSource, 'manual'>,
+    items: ExternalWorkItem[],
   ): Promise<ExternalUpsertResult> {
+    if (items.length === 0) return { created: 0, updated: 0, requirements: [] };
     const existing = await this.prisma.requirement.findMany({
-      where: {
-        projectId,
-        source: EXTERNAL_SOURCE,
-        externalId: { in: items.map((item) => item.externalId) },
-      },
+      where: { projectId, integrationId, externalId: { in: items.map((item) => item.externalId) } },
       select: { externalId: true },
     });
     const existingIds = new Set(existing.map((row) => row.externalId));
 
     const requirements = await this.prisma.$transaction(
-      items.map(({ externalId, ...data }) =>
-        this.prisma.requirement.upsert({
-          where: {
-            projectId_source_externalId: { projectId, source: EXTERNAL_SOURCE, externalId },
-          },
-          create: { ...data, projectId, externalId, source: EXTERNAL_SOURCE },
-          update: data,
-        }),
-      ),
+      items.map(({ externalId, state, updatedAt, comments, relations, ...data }) => {
+        const fields = {
+          ...data,
+          externalState: state,
+          externalUpdatedAt: updatedAt,
+          comments: comments as unknown as Prisma.InputJsonValue,
+          relations: relations as unknown as Prisma.InputJsonValue,
+        };
+        return this.prisma.requirement.upsert({
+          where: { projectId_integrationId_externalId: { projectId, integrationId, externalId } },
+          create: { ...fields, projectId, integrationId, externalId, source },
+          update: fields,
+        });
+      }),
     );
 
     const updated = items.filter((item) => existingIds.has(item.externalId)).length;
-    return { created: items.length - updated, updated, requirements };
+    return {
+      created: items.length - updated,
+      updated,
+      requirements: requirements.map(toRequirement),
+    };
   }
 }

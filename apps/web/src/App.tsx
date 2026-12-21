@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import {
+  ACCOUNT_ROUTE,
   HOME_ROUTE,
   LOGIN_ROUTE,
   SELECT_PROJECT_ROUTE,
@@ -14,6 +15,7 @@ import { RequireProjectContext } from './components/require-project-context';
 import { SessionRestore } from './components/session-restore';
 import { navEntries } from './config/nav-config';
 import { CATCH_ALL_PATH } from './config/routes';
+const AccountPage = lazy(() => import('./pages/account-page'));
 const LoginPage = lazy(() => import('./pages/login-page'));
 const SelectProjectPage = lazy(() => import('./pages/select-project-page'));
 const SkillDetailPage = lazy(() => import('./pages/skill-detail-page'));
@@ -41,6 +43,7 @@ export default function App() {
                   element={<TestScriptDetailPage />}
                 />
                 <Route path={`${TEST_RUNNER_ROUTE}/:runId`} element={<TestRunDetailPage />} />
+                <Route path={ACCOUNT_ROUTE} element={<AccountPage />} />
               </Route>
             </Route>
           </Route>

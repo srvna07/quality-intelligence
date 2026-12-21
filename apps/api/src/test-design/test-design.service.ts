@@ -11,7 +11,7 @@ import type {
   TestScenarioInput,
 } from '@quality-intelligence/shared/types';
 import { PrismaService } from '../prisma/prisma.service';
-import { GeminiService } from '../ai/gemini.service';
+import { LlmService } from '../ai/llm.service';
 import { buildInputPrompt, SkillPromptService } from '../ai/skill-prompt.service';
 import { InFlightLock } from '../common/utils/in-flight-lock';
 import { RequirementsService } from '../requirements/requirements.service';
@@ -34,7 +34,7 @@ export class TestDesignService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly requirements: RequirementsService,
-    private readonly gemini: GeminiService,
+    private readonly llm: LlmService,
     private readonly prompts: SkillPromptService,
   ) {}
 
@@ -66,7 +66,7 @@ export class TestDesignService {
       const existing = refreshAnalysis ? null : await this.latestAnalysis(projectId, requirementId);
       const analysis = existing ?? (await this.runAnalysis(projectId, requirementId));
       const prompt = await this.prompts.load(SKILL_SLUGS.testScenarioDesign, 'testScenarios');
-      const output = await this.gemini.generateJson({
+      const output = await this.llm.generateJson({
         label: 'test scenario design',
         system: prompt.system,
         prompt: buildInputPrompt({
@@ -102,7 +102,7 @@ export class TestDesignService {
       const requirement = await this.requirements.get(projectId, scenario.requirementId);
       const analysis = await this.latestAnalysis(projectId, scenario.requirementId);
       const prompt = await this.prompts.load(SKILL_SLUGS.testCaseGeneration, 'testCases');
-      const output = await this.gemini.generateJson({
+      const output = await this.llm.generateJson({
         label: 'test case generation',
         system: prompt.system,
         prompt: buildInputPrompt({
@@ -232,7 +232,7 @@ export class TestDesignService {
   ): Promise<RequirementAnalysis> {
     const requirement = await this.requirements.get(projectId, requirementId);
     const prompt = await this.prompts.load(SKILL_SLUGS.requirementAnalysis, 'requirementAnalysis');
-    const content = await this.gemini.generateJson({
+    const content = await this.llm.generateJson({
       label: 'requirement analysis',
       system: prompt.system,
       prompt: buildInputPrompt({ requirement: this.describeRequirement(requirement) }),

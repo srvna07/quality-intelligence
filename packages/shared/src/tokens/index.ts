@@ -16,6 +16,7 @@ export {
   NAV_ITEMS,
   NAV_LABELS,
   NAV_ROUTES,
+  NAV_SECTIONS,
   REQUIREMENTS_ROUTE,
   TEST_CASES_ROUTE,
   TEST_RUNNER_ROUTE,
@@ -59,3 +60,6 @@ export {
   PASSWORD_MIN_LENGTH,
   REFRESH_COOKIE_NAME,
 } from './auth';
+export * from './users';
+export * from './quality';
+export * from './integrations';

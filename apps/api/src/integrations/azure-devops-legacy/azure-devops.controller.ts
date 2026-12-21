@@ -27,7 +27,7 @@ import {
   AzureConnectionInputDto,
   AzureImportDto,
   AzureImportResultDto,
-} from '../dto/requirement.dto';
+} from '../../requirements/dto/requirement.dto';
 import { AzureDevOpsService } from './azure-devops.service';
 
 @ApiTags(AZURE_DEVOPS_CONTROLLER_PATH)

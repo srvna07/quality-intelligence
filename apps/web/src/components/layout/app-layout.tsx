@@ -9,7 +9,6 @@ import MenuOpen from '@mui/icons-material/MenuOpen';
 import MenuIcon from '@mui/icons-material/Menu';
 import { QiLoader } from '../qi-loader';
 import { messages } from '../../config/messages';
-import { PlayfulBackground } from '../playful-background';
 import { AppBreadcrumbs } from './app-breadcrumbs';
 import { AppSidebar } from './app-sidebar';
 import { AppTopBar } from './app-top-bar';
@@ -42,7 +41,6 @@ export function AppLayout() {
       />
       <AppSidebar collapsed={collapsed} />
       <Box component="main" sx={contentSx}>
-        <PlayfulBackground />
         <Toolbar />
         <Box sx={contentInnerSx}>
           <AppBreadcrumbs />

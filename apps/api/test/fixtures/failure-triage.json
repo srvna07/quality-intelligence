@@ -1,0 +1,8 @@
+{
+  "category": "script_defect",
+  "confidence": "high",
+  "rootCause": "The script expects the list item text \"Buy bread\" but the test types \"Buy milk\".",
+  "summary": "Assertion expects the wrong todo text.",
+  "evidence": ["AssertionError: expected \"Buy bread\"", "The page shows the todo \"Buy milk\""],
+  "recommendations": ["Correct the expected todo text in the script"]
+}

@@ -13,12 +13,16 @@ import { ApiResponse } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { hasPermission, ROLE_MESSAGES, type Permission } from '@quality-intelligence/shared/tokens';
 import type { UserProfile } from '@quality-intelligence/shared/types';
+import { AuditService } from '../audit/audit.service';
 
 const PERMISSION_KEY = 'requiredPermission';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector) {}
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly audit: AuditService,
+  ) {}
 
   canActivate(context: ExecutionContext): boolean {
     const permission = this.reflector.getAllAndOverride<Permission | undefined>(PERMISSION_KEY, [
@@ -26,8 +30,19 @@ export class PermissionsGuard implements CanActivate {
       context.getClass(),
     ]);
     if (!permission) return true;
-    const { user } = context.switchToHttp().getRequest<Request & { user?: UserProfile }>();
+    const request = context
+      .switchToHttp()
+      .getRequest<Request & { user?: UserProfile; projectContext?: { projectId: string } }>();
+    const { user } = request;
     if (!user || !hasPermission(user.role, permission)) {
+      this.audit.record({
+        action: `${context.getClass().name}.${context.getHandler().name}.denied`,
+        userId: user?.id ?? null,
+        projectId: request.projectContext?.projectId ?? null,
+        method: request.method,
+        route: request.route?.path ?? request.path,
+        statusCode: HttpStatus.FORBIDDEN,
+      });
       throw new ForbiddenException(ROLE_MESSAGES.forbidden);
     }
     return true;

@@ -46,8 +46,21 @@ const envSchema = z
     LOG_FORMAT: z.enum(['json', 'pretty']).default('pretty'),
     RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive(),
     ENCRYPTION_KEY: encryptionKey,
-    GEMINI_API_KEY: optionalSecret,
-    GEMINI_MODEL: z.string().trim().min(1),
+    LLM_BASE_URL: z
+      .string()
+      .trim()
+      .optional()
+      .transform((value) => value || undefined)
+      .pipe(z.string().url().optional()),
+    LLM_API_KEY: optionalSecret,
+    LLM_MODEL: z.string().trim().min(1).default('qi-default'),
+    LLM_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(120000),
+    LLM_STATUS_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
+    AI_JOB_CONCURRENCY: z.coerce.number().int().positive().default(4),
+    LOGIN_MAX_FAILED_ATTEMPTS: z.coerce.number().int().positive().default(5),
+    LOGIN_LOCKOUT_MINUTES: z.coerce.number().int().positive().default(15),
+    MCP_SERVER_ENABLED: booleanString.default('true'),
+    GITHUB_API_URL: z.string().url().default('https://api.github.com'),
     PLAYWRIGHT_BROWSERS_PATH: absolutePath,
     RUN_ARTIFACTS_DIR: absolutePath,
     RUNNER_PYTHON: absolutePath,

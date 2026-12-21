@@ -16,6 +16,17 @@ services:
       timeout: 5s
       retries: 10
 
+  llm-gateway:
+    build:
+      context: .
+      dockerfile: apps/llm-gateway/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: apps/llm-gateway/.env
+        required: false
+    ports:
+      - '127.0.0.1:${LITELLM_PORT:-4000}:4000'
+
   api:
     profiles: ['app']
     build:
@@ -32,8 +43,11 @@ services:
       SKILLS_DIR: /app/skills
       LOG_FORMAT: json
       RUN_SEED: ${RUN_SEED:-false}
+      LLM_BASE_URL: http://llm-gateway:4000
     depends_on:
       postgres:
+        condition: service_healthy
+      llm-gateway:
         condition: service_healthy
     ports:
       - '127.0.0.1:${PORT:?PORT is required in apps/api/.env}:${PORT}'

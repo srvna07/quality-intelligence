@@ -1,0 +1,2 @@
+# LiteLLM proxy that fronts Google Gemini for the API. Pinned for reproducible installs.
+litellm[proxy]==1.114.2

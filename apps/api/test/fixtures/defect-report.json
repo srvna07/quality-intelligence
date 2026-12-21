@@ -1,0 +1,12 @@
+{
+  "title": "Todos: new todo is not shown after pressing Enter",
+  "summary": "Typing a todo and pressing Enter does not add it to the list, so users cannot record tasks.",
+  "stepsToReproduce": [
+    "Open the todo page",
+    "Type \"Buy milk\" in the new todo field",
+    "Press Enter"
+  ],
+  "expectedResult": "\"Buy milk\" appears in the todo list.",
+  "actualResult": "The list stays empty.",
+  "severity": "high"
+}

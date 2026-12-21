@@ -3,9 +3,20 @@ import { useQuery } from '@tanstack/react-query';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import MenuItem from '@mui/material/MenuItem';
+import TextField from '@mui/material/TextField';
+import HubOutlined from '@mui/icons-material/HubOutlined';
+import { Link as RouterLink } from 'react-router-dom';
 import Add from '@mui/icons-material/Add';
 import CloudDownloadOutlined from '@mui/icons-material/CloudDownloadOutlined';
-import { NAV_ACCENTS, NAV_LABELS } from '@quality-intelligence/shared/tokens';
+import {
+  INTEGRATIONS_ROUTE,
+  NAV_ACCENTS,
+  NAV_LABELS,
+  REQUIREMENT_SOURCES,
+  REQUIREMENT_SOURCE_LABELS,
+  type RequirementSource,
+} from '@quality-intelligence/shared/tokens';
 import type { Requirement } from '@quality-intelligence/shared/types';
 import { EmptyStateCard } from '../components/empty-state-card';
 import { LoadErrorAlert } from '../components/load-error-alert';
@@ -30,6 +41,7 @@ export default function RequirementsPage() {
   const [search, setSearch] = useState('');
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [source, setSource] = useState<RequirementSource | ''>('');
   const debouncedSearch = useDebouncedValue(search.trim());
 
   const {
@@ -39,11 +51,11 @@ export default function RequirementsPage() {
     refetch,
     isFetching,
   } = useQuery({
-    queryKey: [...requirementsQueryKey(projectId), debouncedSearch],
-    queryFn: () => listRequirements(debouncedSearch),
+    queryKey: [...requirementsQueryKey(projectId), debouncedSearch, source],
+    queryFn: () => listRequirements(debouncedSearch, source || undefined),
   });
 
-  const isEmpty = requirements?.length === 0 && !debouncedSearch;
+  const isEmpty = requirements?.length === 0 && !debouncedSearch && !source;
 
   return (
     <>
@@ -52,6 +64,9 @@ export default function RequirementsPage() {
         subtitle={messages.requirements.subtitle}
         actions={
           <>
+            <Button component={RouterLink} to={INTEGRATIONS_ROUTE} startIcon={<HubOutlined />}>
+              {messages.requirements.manageIntegrations}
+            </Button>
             <Button
               variant="outlined"
               startIcon={<CloudDownloadOutlined />}
@@ -71,11 +86,30 @@ export default function RequirementsPage() {
       />
 
       {!isEmpty && (
-        <SearchField
-          value={search}
-          onChange={setSearch}
-          placeholder={messages.requirements.searchPlaceholder}
-        />
+        <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          <Box sx={{ flex: 1, minWidth: 240 }}>
+            <SearchField
+              value={search}
+              onChange={setSearch}
+              placeholder={messages.requirements.searchPlaceholder}
+            />
+          </Box>
+          <TextField
+            select
+            size="small"
+            label={messages.requirements.sourceFilter}
+            value={source}
+            onChange={(event) => setSource(event.target.value as RequirementSource | '')}
+            sx={{ minWidth: 180 }}
+          >
+            <MenuItem value="">{messages.requirements.allSources}</MenuItem>
+            {REQUIREMENT_SOURCES.map((value) => (
+              <MenuItem key={value} value={value}>
+                {REQUIREMENT_SOURCE_LABELS[value]}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Box>
       )}
 
       {isPending && <QiLoader />}
@@ -104,7 +138,7 @@ export default function RequirementsPage() {
           ))}
         </Box>
       )}
-      {requirements?.length === 0 && debouncedSearch && (
+      {requirements?.length === 0 && (debouncedSearch || source) && (
         <Alert severity="info">{messages.requirements.noMatches}</Alert>
       )}
 

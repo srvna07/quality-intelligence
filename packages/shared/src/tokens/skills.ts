@@ -28,6 +28,13 @@ export const SKILL_SLUGS = {
   testCaseGeneration: 'test-case-generation',
   playwrightPythonScript: 'playwright-python-script',
   testHealing: 'test-healing',
+  coverageAnalysis: 'coverage-analysis',
+  testCaseReview: 'test-case-review',
+  failureTriage: 'failure-triage',
+  defectReport: 'defect-report',
+  qualityInsights: 'quality-insights',
+  workItemAssessment: 'work-item-assessment',
+  duplicateDetection: 'duplicate-detection',
   qaStandards: 'qa-standards',
 } as const;
 export type SkillSlug = (typeof SKILL_SLUGS)[keyof typeof SKILL_SLUGS];
@@ -50,6 +57,13 @@ export const AI_OUTPUT_SCHEMA_NAMES = [
   'testCases',
   'playwrightScript',
   'testHealing',
+  'coverageAnalysis',
+  'testCaseReview',
+  'failureTriage',
+  'defectReport',
+  'qualityInsights',
+  'workItemAssessment',
+  'duplicateDetection',
 ] as const;
 export type AiOutputSchemaName = (typeof AI_OUTPUT_SCHEMA_NAMES)[number];
 

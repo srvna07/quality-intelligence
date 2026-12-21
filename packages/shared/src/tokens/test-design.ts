@@ -75,11 +75,12 @@ export const HEALING_CONFIDENCE = ['low', 'medium', 'high'] as const;
 export type HealingConfidence = (typeof HEALING_CONFIDENCE)[number];
 
 export const AI_MESSAGES = {
-  notConfigured: 'AI is not configured. Add GEMINI_API_KEY to the API environment.',
+  notConfigured:
+    'AI is not configured. Set LLM_BASE_URL in the API environment and start the LiteLLM gateway.',
   failed: 'The AI could not produce a valid result after several tries. Try again.',
   unavailable: 'The AI service is unavailable right now. Try again shortly.',
   rejected:
-    'The AI service rejected the request. Check GEMINI_API_KEY and GEMINI_MODEL in the API environment.',
+    'The AI gateway rejected the request. Check LLM_API_KEY and LLM_MODEL in the API environment, and GEMINI_API_KEY in the gateway environment.',
   skillSchemaMismatch: (skill: string, expected: string) =>
     `The ${skill} skill must declare outputSchema: ${expected}`,
   busy: 'A generation is already running for this item. Wait for it to finish.',

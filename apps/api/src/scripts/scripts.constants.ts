@@ -23,6 +23,8 @@ export const TOOL_RESULT_MAX_CHARS = 12000;
 export const EXPLORATION_SUMMARY_MAX_CHARS = 600;
 export const TRACE_ACTION_LIMIT = 15;
 export const TRACE_FILE_SUFFIX = '.trace';
+export const TOOL_NOT_ALLOWED_MESSAGE =
+  'That tool is not available. Use only the browser tools you were given.';
 export const NAVIGATION_BLOCKED_MESSAGE =
   'Navigation outside the selected environment is not allowed. Stay on the base URL origin.';
 export const WWW_PREFIX = 'www.';

@@ -2,7 +2,7 @@ import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import type { FunctionDeclaration } from '@google/genai';
+import type { LlmToolDefinition } from '../ai/llm.types';
 import { getConfig } from '../common/config/env.config';
 import { childProcessEnv } from '../common/utils/child-env';
 import {
@@ -32,7 +32,7 @@ interface McpContent {
 export class BrowserSession {
   private constructor(
     private readonly client: Client,
-    readonly tools: FunctionDeclaration[],
+    readonly tools: LlmToolDefinition[],
   ) {}
 
   static async start(allowedOrigins: string[]): Promise<BrowserSession> {
@@ -64,7 +64,7 @@ export class BrowserSession {
       .map((tool) => ({
         name: tool.name,
         description: tool.description ?? tool.name,
-        parametersJsonSchema: tool.inputSchema,
+        parameters: tool.inputSchema as Record<string, unknown>,
       }));
     return new BrowserSession(client, declarations);
   }

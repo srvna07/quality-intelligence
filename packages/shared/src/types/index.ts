@@ -10,3 +10,6 @@ export * from './run';
 export * from './audit';
 export * from './dashboard';
 export * from './ai-job';
+export * from './quality';
+export * from './users';
+export * from './integration';

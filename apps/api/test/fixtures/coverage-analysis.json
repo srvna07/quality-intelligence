@@ -1,0 +1,26 @@
+{
+  "summary": "The add-todo criterion is covered by an approved scenario. Nothing checks that blank todos are rejected.",
+  "coverageScore": 70,
+  "criteria": [
+    {
+      "criterion": "The todo appears in the list",
+      "status": "covered",
+      "coveredBy": ["Add a todo with Enter"],
+      "notes": ""
+    }
+  ],
+  "gaps": [
+    {
+      "description": "No scenario checks that an empty todo is not added.",
+      "risk": "medium",
+      "suggestedScenario": {
+        "title": "Pressing Enter in an empty field adds nothing",
+        "description": "Focus the new todo field, press Enter without typing and confirm the list is unchanged.",
+        "type": "negative",
+        "priority": "medium",
+        "preconditions": ["The todo page is open"],
+        "coveredCriteria": ["The todo appears in the list"]
+      }
+    }
+  ]
+}

@@ -6,6 +6,13 @@ import { AiJobsModule } from './ai-jobs/ai-jobs.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { DefectsModule } from './defects/defects.module';
+import { InvestigationModule } from './investigation/investigation.module';
+import { QualityModule } from './quality/quality.module';
+import { AiModule } from './ai/ai.module';
+import { IntegrationsModule } from './integrations/integrations.module';
+import { UsersModule } from './users/users.module';
+import { McpModule } from './mcp/mcp.module';
 import { HealthController } from './health/health.controller';
 import { ProjectsModule } from './projects/projects.module';
 import { RequirementsModule } from './requirements/requirements.module';
@@ -30,6 +37,13 @@ const ALL_ROUTES = '*';
     ScriptsModule,
     RunsModule,
     DashboardModule,
+    AiModule,
+    QualityModule,
+    DefectsModule,
+    InvestigationModule,
+    IntegrationsModule,
+    UsersModule,
+    McpModule,
   ],
   controllers: [HealthController],
 })

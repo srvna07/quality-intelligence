@@ -268,7 +268,9 @@ describe('auth, projects, health and audit', () => {
       const actions = page.body.items.map((item: { action: string }) => item.action);
       expect(actions).toContain('ProjectsController.create');
       expect(actions).toContain('ProjectsController.update');
-      expect(actions.some((action: string) => action.startsWith('AuthController'))).toBe(false);
+      // Sign-ins are recorded by the auth service (outcome only, never the request body).
+      expect(actions).toContain('AuthController.login');
+      expect(JSON.stringify(page.body)).not.toContain(TEST_PASSWORD);
       expect(page.body.items[0].userEmail).toEqual(expect.any(String));
       await ctx.http().get(AUDIT_API_ROUTES.list).set(bearer(ctx.tokens.qa_lead)).expect(403);
       await ctx.http().get(AUDIT_API_ROUTES.list).expect(401);

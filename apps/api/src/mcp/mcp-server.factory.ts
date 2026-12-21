@@ -1,0 +1,170 @@
+import { Injectable } from '@nestjs/common';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import {
+  BRAND_NAME,
+  DEFECT_STATUSES,
+  REQUIREMENT_SOURCES,
+  RUN_STATUSES,
+} from '@quality-intelligence/shared/tokens';
+import { runListQuerySchema } from '@quality-intelligence/shared/types';
+import { DefectsService } from '../defects/defects.service';
+import { InvestigationService } from '../investigation/investigation.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { InsightsService } from '../quality/insights.service';
+import { TraceabilityService } from '../quality/traceability.service';
+import { RequirementsService } from '../requirements/requirements.service';
+import { RunsService } from '../runs/runs.service';
+
+const SERVER_VERSION = '1.0.0';
+const MAX_LIST = 100;
+
+const json = (value: unknown) => ({
+  content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }],
+});
+
+const projectId = z.string().uuid().describe('Project id from list_projects');
+
+/**
+ * The Quality Intelligence MCP server: read-only tools that let external agents (Claude
+ * Desktop, IDE assistants, CI bots) ask about requirements, coverage, runs and defects.
+ * Nothing here changes data or calls an LLM, so an agent cannot spend tokens or alter work.
+ */
+@Injectable()
+export class McpServerFactory {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly requirements: RequirementsService,
+    private readonly traceability: TraceabilityService,
+    private readonly insights: InsightsService,
+    private readonly defects: DefectsService,
+    private readonly runs: RunsService,
+    private readonly investigations: InvestigationService,
+  ) {}
+
+  create(): McpServer {
+    const server = new McpServer(
+      { name: 'quality-intelligence', version: SERVER_VERSION },
+      {
+        instructions: `${BRAND_NAME} exposes software quality data: requirements and work items synced from GitHub and Azure DevOps, requirement-to-test traceability, quality insights, test runs with AI failure investigations, and defects. All tools are read-only. Start with list_projects.`,
+      },
+    );
+
+    server.registerTool(
+      'list_projects',
+      { description: 'List projects with their environments.', inputSchema: {} },
+      async () =>
+        json(
+          await this.prisma.project.findMany({
+            select: {
+              id: true,
+              name: true,
+              description: true,
+              environments: { select: { id: true, name: true, baseUrl: true } },
+            },
+            orderBy: { name: 'asc' },
+          }),
+        ),
+    );
+
+    server.registerTool(
+      'list_requirements',
+      {
+        description:
+          'List requirements and work items (user stories, issues, bugs) in a project, newest first.',
+        inputSchema: {
+          projectId,
+          search: z
+            .string()
+            .max(200)
+            .optional()
+            .describe('Text to search in title and description'),
+          source: z.enum(REQUIREMENT_SOURCES).optional(),
+        },
+      },
+      async (args) => {
+        const items = await this.requirements.list(args.projectId, {
+          search: args.search,
+          source: args.source,
+        });
+        return json(
+          items.slice(0, MAX_LIST).map((item) => ({
+            id: item.id,
+            title: item.title,
+            type: item.workItemType ?? 'Requirement',
+            source: item.source,
+            externalId: item.externalId,
+            externalUrl: item.externalUrl,
+            state: item.externalState ?? null,
+            priority: item.priority,
+            acceptanceCriteria: item.acceptanceCriteria,
+          })),
+        );
+      },
+    );
+
+    server.registerTool(
+      'get_traceability',
+      {
+        description:
+          'Requirement-to-test traceability: scenarios, test cases, scripts, last run status, open defects and coverage score per requirement.',
+        inputSchema: { projectId },
+      },
+      async (args) => json(await this.traceability.matrix(args.projectId)),
+    );
+
+    server.registerTool(
+      'get_quality_insights',
+      {
+        description:
+          'Quality score with its parts, untested requirements, flaky, failing and stale scripts, review backlog and the latest AI briefing.',
+        inputSchema: { projectId },
+      },
+      async (args) => json(await this.insights.get(args.projectId)),
+    );
+
+    server.registerTool(
+      'list_test_runs',
+      {
+        description: 'Recent automated test runs, newest first.',
+        inputSchema: {
+          projectId,
+          status: z.enum(RUN_STATUSES).optional(),
+          limit: z.number().int().positive().max(MAX_LIST).default(20),
+        },
+      },
+      async (args) =>
+        json(
+          await this.runs.list(
+            args.projectId,
+            runListQuerySchema.parse({ status: args.status, pageSize: args.limit }),
+          ),
+        ),
+    );
+
+    server.registerTool(
+      'get_test_run',
+      {
+        description: 'One test run with its steps, failure and latest AI failure investigation.',
+        inputSchema: { projectId, runId: z.string().uuid() },
+      },
+      async (args) => {
+        const run = await this.runs.get(args.projectId, args.runId);
+        const investigation = await this.investigations.latest(args.projectId, args.runId);
+        return json({ ...run, logs: run.logs.slice(-4000), investigation });
+      },
+    );
+
+    server.registerTool(
+      'list_defects',
+      {
+        description:
+          'Defects in a project with their tracker links (GitHub issue or Azure DevOps bug).',
+        inputSchema: { projectId, status: z.enum(DEFECT_STATUSES).optional() },
+      },
+      async (args) => json(await this.defects.list(args.projectId, { status: args.status })),
+    );
+
+    return server;
+  }
+}

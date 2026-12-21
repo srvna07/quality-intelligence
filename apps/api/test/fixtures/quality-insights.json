@@ -1,0 +1,18 @@
+{
+  "headline": "One script is failing and coverage is incomplete.",
+  "overallAssessment": "The project has a single requirement with approved tests. The latest run failed, so the pass rate is low.",
+  "risks": [
+    {
+      "title": "Failing todo script",
+      "detail": "The add-todo script failed on its last run.",
+      "severity": "high"
+    }
+  ],
+  "recommendations": [
+    {
+      "title": "Investigate the failing run",
+      "detail": "Run the failure investigation and approve the fix.",
+      "impact": "high"
+    }
+  ]
+}

@@ -66,8 +66,11 @@ export class RequirementGenerationController {
     @ProjectContext() { projectId }: ProjectContextValue,
     @Param('requirementId', ParseUUIDPipe) requirementId: string,
   ): Promise<AiJob> {
-    return this.jobs.start(projectId, 'analysis', () =>
-      this.testDesign.analyze(projectId, requirementId),
+    return this.jobs.start(
+      projectId,
+      'analysis',
+      () => this.testDesign.analyze(projectId, requirementId),
+      { subjectId: requirementId },
     );
   }
 
@@ -84,8 +87,11 @@ export class RequirementGenerationController {
     @Body(new ZodValidationPipe(generateScenariosInputSchema))
     { refreshAnalysis }: z.output<typeof generateScenariosInputSchema>,
   ): Promise<AiJob> {
-    return this.jobs.start(projectId, 'scenarios', () =>
-      this.testDesign.generateScenarios(projectId, requirementId, refreshAnalysis),
+    return this.jobs.start(
+      projectId,
+      'scenarios',
+      () => this.testDesign.generateScenarios(projectId, requirementId, refreshAnalysis),
+      { subjectId: requirementId },
     );
   }
 }

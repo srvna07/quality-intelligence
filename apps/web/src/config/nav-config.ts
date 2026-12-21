@@ -1,6 +1,12 @@
 import { lazy, type ComponentType } from 'react';
 import type { SvgIconComponent } from '@mui/icons-material';
 import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
+import BugReportOutlined from '@mui/icons-material/BugReportOutlined';
+import HubOutlined from '@mui/icons-material/HubOutlined';
+import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
+import PeopleOutlined from '@mui/icons-material/PeopleOutlined';
+import RouteOutlined from '@mui/icons-material/RouteOutlined';
+import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import CodeOutlined from '@mui/icons-material/CodeOutlined';
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
@@ -10,6 +16,12 @@ import PlayCircleOutlined from '@mui/icons-material/PlayCircleOutlined';
 import PsychologyOutlined from '@mui/icons-material/PsychologyOutlined';
 import { NAV_ITEMS } from '@quality-intelligence/shared/tokens';
 import type { NavItem, NavItemKey } from '@quality-intelligence/shared/tokens';
+const AiActivityPage = lazy(() => import('../pages/ai-activity-page'));
+const DefectsPage = lazy(() => import('../pages/defects-page'));
+const InsightsPage = lazy(() => import('../pages/insights-page'));
+const IntegrationsPage = lazy(() => import('../pages/integrations-page'));
+const TraceabilityPage = lazy(() => import('../pages/traceability-page'));
+const UsersPage = lazy(() => import('../pages/users-page'));
 const AuditLogPage = lazy(() => import('../pages/audit-log-page'));
 const DashboardPage = lazy(() => import('../pages/dashboard-page'));
 const RequirementsPage = lazy(() => import('../pages/requirements-page'));
@@ -35,6 +47,12 @@ const navViews: Record<NavItemKey, NavView> = {
   testRunner: { icon: PlayCircleOutlined, page: TestRunnerPage },
   skills: { icon: PsychologyOutlined, page: SkillsPage },
   auditLog: { icon: ManageSearchOutlined, page: AuditLogPage },
+  insights: { icon: InsightsOutlined, page: InsightsPage },
+  traceability: { icon: RouteOutlined, page: TraceabilityPage },
+  defects: { icon: BugReportOutlined, page: DefectsPage },
+  integrations: { icon: HubOutlined, page: IntegrationsPage },
+  aiActivity: { icon: SmartToyOutlined, page: AiActivityPage },
+  users: { icon: PeopleOutlined, page: UsersPage },
 };
 
 export const navEntries: readonly NavEntry[] = NAV_ITEMS.map((item) => ({

@@ -8,17 +8,21 @@ datasource db {
 }
 
 model User {
-  id           String    @id @default(uuid()) @map("id")
-  email        String    @unique @map("email")
-  passwordHash String    @map("password_hash")
-  firstName    String    @map("first_name")
-  lastName     String    @map("last_name")
-  role         UserRole  @default(tester) @map("role")
-  deletedAt    DateTime? @map("deleted_at")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  id               String    @id @default(uuid()) @map("id")
+  email            String    @unique @map("email")
+  passwordHash     String    @map("password_hash")
+  firstName        String    @map("first_name")
+  lastName         String    @map("last_name")
+  role             UserRole  @default(tester) @map("role")
+  failedLoginCount Int       @default(0) @map("failed_login_count")
+  lockedUntil      DateTime? @map("locked_until")
+  lastLoginAt      DateTime? @map("last_login_at")
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
   refreshTokens RefreshToken[]
+  apiTokens     ApiToken[]
 
   @@map("users")
 }
@@ -39,13 +43,19 @@ model Project {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  environments          Environment[]
-  requirements          Requirement[]
-  testScenarios         TestScenario[]
-  testCases             TestCase[]
-  testScripts           TestScript[]
-  testRuns              TestRun[]
-  azureDevOpsConnection AzureDevOpsConnection?
+  environments    Environment[]
+  requirements    Requirement[]
+  testScenarios   TestScenario[]
+  testCases       TestCase[]
+  testScripts     TestScript[]
+  testRuns        TestRun[]
+  integrations    Integration[]
+  aiJobs          AiJob[]
+  coverageReports CoverageReport[]
+  testCaseReviews TestCaseReview[]
+  failureAnalyses FailureAnalysis[]
+  defects         Defect[]
+  insightReports  InsightReport[]
 
   @@map("projects")
 }
@@ -95,6 +105,48 @@ enum RequirementPriority {
 enum RequirementSource {
   manual
   azure_devops
+  github
+}
+
+enum IntegrationProvider {
+  github
+  azure_devops
+}
+
+enum IntegrationStatus {
+  connected
+  error
+  disconnected
+}
+
+/// A connection to an external work tracker. Several per project are allowed, for example two
+/// GitHub repositories and an Azure DevOps project in another organisation.
+model Integration {
+  id              String              @id @default(uuid()) @map("id")
+  projectId       String              @map("project_id")
+  provider        IntegrationProvider @map("provider")
+  name            String              @map("name")
+  /// Provider settings without secrets: GitHub owner/repository, Azure organisation URL/project.
+  config          Json                @map("config")
+  /// Uniquely identifies the remote container, e.g. "octo/app" or "https://dev.azure.com/org|Shop".
+  externalKey     String              @map("external_key")
+  secretEncrypted String?             @map("secret_encrypted")
+  status          IntegrationStatus   @default(connected) @map("status")
+  statusMessage   String?             @map("status_message")
+  accountName     String?             @map("account_name")
+  lastCheckedAt   DateTime?           @map("last_checked_at")
+  lastSyncedAt    DateTime?           @map("last_synced_at")
+  lastSyncSummary Json?               @map("last_sync_summary")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requirements Requirement[]
+  defects      Defect[]
+
+  @@unique([projectId, provider, externalKey])
+  @@index([projectId])
+  @@map("integrations")
 }
 
 model Requirement {
@@ -108,30 +160,29 @@ model Requirement {
   source             RequirementSource   @default(manual) @map("source")
   externalId         String?             @map("external_id")
   externalUrl        String?             @map("external_url")
+  integrationId      String?             @map("integration_id")
+  workItemType       String?             @map("work_item_type")
+  externalState      String?             @map("external_state")
+  externalUpdatedAt  DateTime?           @map("external_updated_at")
+  /// Comments from the source tracker: [{ author, body, createdAt }]
+  comments           Json                @default("[]") @map("comments")
+  /// Links from the source tracker: [{ type, externalId, title, url }]
+  relations          Json                @default("[]") @map("relations")
   createdAt          DateTime            @default(now()) @map("created_at")
   updatedAt          DateTime            @updatedAt @map("updated_at")
 
-  project   Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  analyses  RequirementAnalysis[]
-  scenarios TestScenario[]
+  project         Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  integration     Integration?          @relation(fields: [integrationId], references: [id], onDelete: SetNull)
+  assessments     WorkItemAssessment[]
+  analyses        RequirementAnalysis[]
+  scenarios       TestScenario[]
+  coverageReports CoverageReport[]
+  defects         Defect[]
 
-  @@unique([projectId, source, externalId])
+  @@unique([projectId, integrationId, externalId])
   @@index([projectId, updatedAt])
+  @@index([integrationId])
   @@map("requirements")
-}
-
-model AzureDevOpsConnection {
-  id              String   @id @default(uuid()) @map("id")
-  projectId       String   @unique @map("project_id")
-  organizationUrl String   @map("organization_url")
-  azureProject    String   @map("azure_project")
-  patEncrypted    String   @map("pat_encrypted")
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
-
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  @@map("azure_devops_connections")
 }
 
 enum SkillKind {
@@ -247,9 +298,11 @@ model TestCase {
   createdAt      DateTime            @default(now()) @map("created_at")
   updatedAt      DateTime            @updatedAt @map("updated_at")
 
-  project  Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  scenario TestScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  project  Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scenario TestScenario     @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
   script   TestScript?
+  reviews  TestCaseReview[]
+  defects  Defect[]
 
   @@index([projectId, scenarioId])
   @@index([projectId, status])
@@ -369,6 +422,8 @@ model TestRun {
   script        TestScript        @relation(fields: [scriptId], references: [id], onDelete: Cascade)
   scriptVersion TestScriptVersion @relation(fields: [scriptVersionId], references: [id], onDelete: Cascade)
   proposals     HealingProposal[]
+  analyses      FailureAnalysis[]
+  defects       Defect[]
 
   @@index([projectId, createdAt])
   @@index([projectId, durationMs])
@@ -399,4 +454,196 @@ model AuditLog {
   @@index([projectId, createdAt])
   @@index([userId, createdAt])
   @@map("audit_logs")
+}
+
+model ApiToken {
+  id         String    @id @default(uuid()) @map("id")
+  userId     String    @map("user_id")
+  name       String    @map("name")
+  prefix     String    @map("prefix")
+  tokenHash  String    @unique @map("token_hash")
+  expiresAt  DateTime? @map("expires_at")
+  lastUsedAt DateTime? @map("last_used_at")
+  revokedAt  DateTime? @map("revoked_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("api_tokens")
+}
+
+enum AiJobStatus {
+  running
+  succeeded
+  failed
+}
+
+model AiJob {
+  id               String      @id @default(uuid()) @map("id")
+  projectId        String      @map("project_id")
+  kind             String      @map("kind")
+  status           AiJobStatus @default(running) @map("status")
+  subjectId        String?     @map("subject_id")
+  result           Json?       @map("result")
+  error            Json?       @map("error")
+  model            String?     @map("model")
+  llmCalls         Int         @default(0) @map("llm_calls")
+  promptTokens     Int         @default(0) @map("prompt_tokens")
+  completionTokens Int         @default(0) @map("completion_tokens")
+  durationMs       Int?        @map("duration_ms")
+  createdById      String?     @map("created_by_id")
+  createdAt        DateTime    @default(now()) @map("created_at")
+  finishedAt       DateTime?   @map("finished_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@index([status])
+  @@map("ai_jobs")
+}
+
+model CoverageReport {
+  id             String   @id @default(uuid()) @map("id")
+  projectId      String   @map("project_id")
+  requirementId  String   @map("requirement_id")
+  score          Int      @map("score")
+  content        Json     @map("content")
+  skillVersionId String?  @map("skill_version_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requirement Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+
+  @@index([requirementId, createdAt])
+  @@index([projectId, createdAt])
+  @@map("coverage_reports")
+}
+
+model TestCaseReview {
+  id             String   @id @default(uuid()) @map("id")
+  projectId      String   @map("project_id")
+  testCaseId     String   @map("test_case_id")
+  score          Int      @map("score")
+  verdict        String   @map("verdict")
+  content        Json     @map("content")
+  skillVersionId String?  @map("skill_version_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  testCase TestCase @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+
+  @@index([testCaseId, createdAt])
+  @@index([projectId, createdAt])
+  @@map("test_case_reviews")
+}
+
+enum FailureCategory {
+  product_defect
+  script_defect
+  environment
+  test_data
+  flaky
+}
+
+model FailureAnalysis {
+  id              String            @id @default(uuid()) @map("id")
+  projectId       String            @map("project_id")
+  runId           String            @map("run_id")
+  category        FailureCategory   @map("category")
+  confidence      HealingConfidence @map("confidence")
+  rootCause       String            @map("root_cause")
+  summary         String            @map("summary")
+  evidence        String[]          @default([]) @map("evidence")
+  recommendations String[]          @default([]) @map("recommendations")
+  flakinessScore  Int               @default(0) @map("flakiness_score")
+  trace           Json              @default("[]") @map("trace")
+  defectId        String?           @map("defect_id")
+  proposalId      String?           @map("proposal_id")
+  createdById     String?           @map("created_by_id")
+  createdAt       DateTime          @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  run     TestRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, createdAt])
+  @@index([projectId, category])
+  @@map("failure_analyses")
+}
+
+enum DefectSeverity {
+  low
+  medium
+  high
+  critical
+}
+
+enum DefectStatus {
+  draft
+  open
+  resolved
+  dismissed
+}
+
+model Defect {
+  id               String              @id @default(uuid()) @map("id")
+  projectId        String              @map("project_id")
+  runId            String?             @map("run_id")
+  testCaseId       String?             @map("test_case_id")
+  requirementId    String?             @map("requirement_id")
+  title            String              @map("title")
+  summary          String              @map("summary")
+  stepsToReproduce String[]            @default([]) @map("steps_to_reproduce")
+  expectedResult   String              @default("") @map("expected_result")
+  actualResult     String              @default("") @map("actual_result")
+  severity         DefectSeverity      @default(medium) @map("severity")
+  priority         RequirementPriority @default(medium) @map("priority")
+  status           DefectStatus        @default(draft) @map("status")
+  origin           ContentOrigin       @default(manual) @map("origin")
+  /// Where the approved bug was raised, and its id and link there.
+  integrationId    String?             @map("integration_id")
+  externalId       String?             @map("external_id")
+  externalUrl      String?             @map("external_url")
+  raisedAt         DateTime?           @map("raised_at")
+  createdById      String?             @map("created_by_id")
+  createdAt        DateTime            @default(now()) @map("created_at")
+  updatedAt        DateTime            @updatedAt @map("updated_at")
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  run         TestRun?     @relation(fields: [runId], references: [id], onDelete: SetNull)
+  testCase    TestCase?    @relation(fields: [testCaseId], references: [id], onDelete: SetNull)
+  requirement Requirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
+  integration Integration? @relation(fields: [integrationId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, status])
+  @@index([projectId, createdAt])
+  @@map("defects")
+}
+
+model InsightReport {
+  id             String   @id @default(uuid()) @map("id")
+  projectId      String   @map("project_id")
+  content        Json     @map("content")
+  skillVersionId String?  @map("skill_version_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@map("insight_reports")
+}
+
+model WorkItemAssessment {
+  id             String   @id @default(uuid()) @map("id")
+  projectId      String   @map("project_id")
+  requirementId  String   @map("requirement_id")
+  riskLevel      String   @map("risk_level")
+  content        Json     @map("content")
+  skillVersionId String?  @map("skill_version_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  requirement Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+
+  @@index([requirementId, createdAt])
+  @@map("work_item_assessments")
 }

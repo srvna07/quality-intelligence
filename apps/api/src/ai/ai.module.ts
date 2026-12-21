@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 import { SkillsModule } from '../skills/skills.module';
-import { GeminiService } from './gemini.service';
+import { AiStatusController } from './ai-status.controller';
+import { LlmService } from './llm.service';
 import { SkillPromptService } from './skill-prompt.service';
 
 @Module({
   imports: [SkillsModule],
-  providers: [GeminiService, SkillPromptService],
-  exports: [GeminiService, SkillPromptService],
+  controllers: [AiStatusController],
+  providers: [LlmService, SkillPromptService],
+  exports: [LlmService, SkillPromptService],
 })
 export class AiModule {}

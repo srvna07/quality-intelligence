@@ -1,3 +1,4 @@
+import type { RequirementSource } from '@quality-intelligence/shared/tokens';
 import { REQUIREMENT_API_ROUTES } from '@quality-intelligence/shared/tokens';
 import {
   azureConnectionSchema,
@@ -22,8 +23,14 @@ export const azureConnectionQueryKey = (projectId: string | null) => [
   projectId,
 ];
 
-export async function listRequirements(search: string): Promise<Requirement[]> {
-  const query = search ? `?${new URLSearchParams({ search })}` : '';
+export async function listRequirements(
+  search: string,
+  source?: RequirementSource,
+): Promise<Requirement[]> {
+  const params = new URLSearchParams();
+  if (search) params.set('search', search);
+  if (source) params.set('source', source);
+  const query = params.size > 0 ? `?${params}` : '';
   return requirementListSchema.parse(await authFetchJson(`${REQUIREMENT_API_ROUTES.list}${query}`));
 }
 

@@ -2,6 +2,13 @@ import { z } from 'zod';
 import type { AiOutputSchemaName } from '../tokens/skills';
 import { REQUIREMENT_PRIORITIES } from '../tokens/requirements';
 import { HEALING_CONFIDENCE, SCENARIO_TYPES } from '../tokens/test-design';
+import { duplicateCheckOutputSchema, workItemAssessmentOutputSchema } from './integration';
+import {
+  COVERAGE_STATUSES,
+  DEFECT_SEVERITIES,
+  FAILURE_CATEGORIES,
+  REVIEW_VERDICTS,
+} from '../tokens/quality';
 
 const AI_TEXT_MAX = 4000;
 const AI_LIST_MAX = 40;
@@ -84,10 +91,96 @@ export const testHealingOutputSchema = z.object({
 });
 export type TestHealingOutput = z.infer<typeof testHealingOutputSchema>;
 
+const score = z.number().int().min(0).max(100);
+
+export const coverageAnalysisOutputSchema = z.object({
+  summary: text,
+  coverageScore: score,
+  criteria: z
+    .array(
+      z.object({
+        criterion: text,
+        status: z.enum(COVERAGE_STATUSES),
+        coveredBy: textList,
+        notes: z.string().max(AI_TEXT_MAX).default(''),
+      }),
+    )
+    .max(AI_LIST_MAX),
+  gaps: z
+    .array(
+      z.object({
+        description: text,
+        risk: priority,
+        suggestedScenario: scenarioDraftSchema,
+      }),
+    )
+    .max(AI_LIST_MAX),
+});
+export type CoverageAnalysisOutput = z.infer<typeof coverageAnalysisOutputSchema>;
+
+export const testCaseReviewOutputSchema = z.object({
+  score,
+  verdict: z.enum(REVIEW_VERDICTS),
+  summary: text,
+  dimensions: z
+    .array(z.object({ name: text, score, comment: text }))
+    .min(1)
+    .max(12),
+  issues: z
+    .array(
+      z.object({
+        severity: z.enum(['low', 'medium', 'high']),
+        message: text,
+        stepNumber: z.number().int().positive().nullable().default(null),
+      }),
+    )
+    .max(AI_LIST_MAX),
+  suggestions: textList,
+});
+export type TestCaseReviewOutput = z.infer<typeof testCaseReviewOutputSchema>;
+
+export const failureTriageOutputSchema = z.object({
+  category: z.enum(FAILURE_CATEGORIES),
+  confidence: z.enum(HEALING_CONFIDENCE),
+  rootCause: text,
+  summary: text,
+  evidence: textList.min(1),
+  recommendations: textList.min(1),
+});
+export type FailureTriageOutput = z.infer<typeof failureTriageOutputSchema>;
+
+export const defectReportOutputSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  summary: text,
+  stepsToReproduce: textList.min(1),
+  expectedResult: text,
+  actualResult: text,
+  severity: z.enum(DEFECT_SEVERITIES),
+});
+export type DefectReportOutput = z.infer<typeof defectReportOutputSchema>;
+
+export const qualityInsightsOutputSchema = z.object({
+  headline: text,
+  overallAssessment: text,
+  risks: z.array(z.object({ title: text, detail: text, severity: priority })).max(AI_LIST_MAX),
+  recommendations: z
+    .array(z.object({ title: text, detail: text, impact: priority }))
+    .min(1)
+    .max(AI_LIST_MAX),
+});
+export type QualityInsightsOutput = z.infer<typeof qualityInsightsOutputSchema>;
+
 export const AI_OUTPUT_SCHEMAS = {
   requirementAnalysis: requirementAnalysisOutputSchema,
   testScenarios: testScenariosOutputSchema,
   testCases: testCasesOutputSchema,
   playwrightScript: playwrightScriptOutputSchema,
   testHealing: testHealingOutputSchema,
+  coverageAnalysis: coverageAnalysisOutputSchema,
+  testCaseReview: testCaseReviewOutputSchema,
+  failureTriage: failureTriageOutputSchema,
+  defectReport: defectReportOutputSchema,
+  qualityInsights: qualityInsightsOutputSchema,
+  workItemAssessment: workItemAssessmentOutputSchema,
+  duplicateDetection: duplicateCheckOutputSchema,
 } satisfies Record<AiOutputSchemaName, z.ZodTypeAny>;

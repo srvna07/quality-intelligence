@@ -100,7 +100,7 @@ describe('AI pipeline, scripts, runs and healing', () => {
   });
 
   it('generates draft scenarios using the latest analysis', async () => {
-    ctx.gemini.calls.length = 0;
+    ctx.llm.calls.length = 0;
     const scenarios = await ctx
       .http()
       .post(TEST_DESIGN_API_ROUTES.generateScenarios(requirementId))
@@ -108,7 +108,7 @@ describe('AI pipeline, scripts, runs and healing', () => {
       .send({})
       .expect(202)
       .then(settle);
-    expect(ctx.gemini.calls).toEqual(['test scenario design']);
+    expect(ctx.llm.calls).toEqual(['test scenario design']);
     expect(scenarios.body.length).toBe(4);
     expect(
       scenarios.body.every(
@@ -132,7 +132,7 @@ describe('AI pipeline, scripts, runs and healing', () => {
       .set(headers(ctx.tokens.qa_lead))
       .send({ status: 'approved' })
       .expect(200);
-    ctx.gemini.calls.length = 0;
+    ctx.llm.calls.length = 0;
     const regenerated = await ctx
       .http()
       .post(TEST_DESIGN_API_ROUTES.generateScenarios(requirementId))
@@ -140,7 +140,7 @@ describe('AI pipeline, scripts, runs and healing', () => {
       .send({ refreshAnalysis: true })
       .expect(202)
       .then(settle);
-    expect(ctx.gemini.calls).toEqual(['requirement analysis', 'test scenario design']);
+    expect(ctx.llm.calls).toEqual(['requirement analysis', 'test scenario design']);
     expect(regenerated.body.length).toBe(5);
     expect(
       regenerated.body.find((scenario: { id: string }) => scenario.id === scenarioId),
@@ -184,7 +184,7 @@ describe('AI pipeline, scripts, runs and healing', () => {
   });
 
   it('surfaces AI failures without saving partial data', async () => {
-    ctx.gemini.failNext = new Error('model timed out');
+    ctx.llm.failNext = new Error('model timed out');
     const failed = await ctx
       .http()
       .post(TEST_DESIGN_API_ROUTES.generateTestCases(scenarioId))
@@ -246,7 +246,7 @@ describe('AI pipeline, scripts, runs and healing', () => {
   });
 
   it('plans and generates a versioned script', async () => {
-    ctx.gemini.calls.length = 0;
+    ctx.llm.calls.length = 0;
     const script = await ctx
       .http()
       .post(TEST_SCRIPT_API_ROUTES.generate)
@@ -255,7 +255,7 @@ describe('AI pipeline, scripts, runs and healing', () => {
       .expect(202)
       .then(settle);
     scriptId = script.body.id;
-    expect(ctx.gemini.calls).toEqual(['planner turn', 'script generator']);
+    expect(ctx.llm.calls).toEqual(['planner turn', 'script generator']);
     expect(script.body).toMatchObject({
       fileName: 'test_add_todo_item.py',
       currentVersion: 1,

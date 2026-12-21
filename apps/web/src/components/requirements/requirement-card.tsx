@@ -59,6 +59,19 @@ export function RequirementCard({ requirement, onOpen }: RequirementCardProps) {
                 : REQUIREMENT_SOURCE_LABELS[requirement.source]
             }
           />
+          {requirement.workItemType && (
+            <Chip size="small" variant="outlined" label={requirement.workItemType} />
+          )}
+          {requirement.externalState && (
+            <Chip size="small" variant="outlined" label={requirement.externalState} />
+          )}
+          {(requirement.comments?.length ?? 0) > 0 && (
+            <Chip
+              size="small"
+              variant="outlined"
+              label={messages.requirements.commentCount(requirement.comments?.length ?? 0)}
+            />
+          )}
           {requirement.tags.map((tag) => (
             <Chip key={tag} size="small" label={tag} />
           ))}

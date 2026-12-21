@@ -35,12 +35,13 @@ export const PRIORITY_ACCENTS: Record<RequirementPriority, PastelKey> = {
   critical: 'rose',
 };
 
-export const REQUIREMENT_SOURCES = ['manual', 'azure_devops'] as const;
+export const REQUIREMENT_SOURCES = ['manual', 'azure_devops', 'github'] as const;
 export type RequirementSource = (typeof REQUIREMENT_SOURCES)[number];
 
 export const REQUIREMENT_SOURCE_LABELS: Record<RequirementSource, string> = {
   manual: 'Manual',
   azure_devops: 'Azure DevOps',
+  github: 'GitHub',
 };
 
 export const REQUIREMENT_TITLE_MAX_LENGTH = 300;

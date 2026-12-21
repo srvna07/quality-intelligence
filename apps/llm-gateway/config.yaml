@@ -1,0 +1,41 @@
+# LiteLLM gateway for Quality Intelligence.
+# The API only ever asks for the aliases below (LLM_MODEL in apps/api/.env), so changing
+# provider or model is a change to this file, not to application code.
+# Docs: https://docs.litellm.ai/docs/proxy/configs
+
+model_list:
+  # Default model for every AI step. Gemini is the initial provider.
+  - model_name: qi-default
+    litellm_params:
+      model: os.environ/QI_PRIMARY_MODEL # default gemini/gemini-3.8-flash (set in .env)
+      api_key: os.environ/GEMINI_API_KEY
+      timeout: 120
+  # Used automatically when qi-default fails after its retries.
+  - model_name: qi-fallback
+    litellm_params:
+      model: os.environ/QI_FALLBACK_MODEL # default gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_API_KEY
+      timeout: 120
+
+  # To add another provider later, add an entry and point an alias at it, for example:
+  # - model_name: qi-default
+  #   litellm_params:
+  #     model: anthropic/claude-sonnet-4-5
+  #     api_key: os.environ/ANTHROPIC_API_KEY
+
+router_settings:
+  num_retries: 2
+  retry_after: 2
+  fallbacks:
+    - qi-default: ['qi-fallback']
+
+litellm_settings:
+  # Drop request parameters a provider does not support instead of failing the call
+  drop_params: true
+  request_timeout: 120
+  # Never log prompt or response bodies from the gateway
+  turn_off_message_logging: true
+
+general_settings:
+  # Every call from the API must present this key (LLM_API_KEY in apps/api/.env)
+  master_key: os.environ/LITELLM_MASTER_KEY

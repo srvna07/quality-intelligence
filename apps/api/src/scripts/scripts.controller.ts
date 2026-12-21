@@ -86,8 +86,11 @@ export class ScriptsController {
     @ProjectContext() { projectId, environmentId }: ProjectContextValue,
     @Body(new ZodValidationPipe(generateScriptInputSchema)) { testCaseId }: GenerateScriptInput,
   ): Promise<AiJob> {
-    return this.jobs.start(projectId, 'script', () =>
-      this.scripts.generate(projectId, environmentId, testCaseId),
+    return this.jobs.start(
+      projectId,
+      'script',
+      () => this.scripts.generate(projectId, environmentId, testCaseId),
+      { subjectId: testCaseId },
     );
   }
 
@@ -135,8 +138,11 @@ export class ScriptsController {
     @Param('scriptId', ParseUUIDPipe) scriptId: string,
     @Body(new ZodValidationPipe(healScriptInputSchema)) { runId }: HealScriptInput,
   ): Promise<AiJob> {
-    return this.jobs.start(projectId, 'healing', () =>
-      this.scripts.heal(projectId, scriptId, runId),
+    return this.jobs.start(
+      projectId,
+      'healing',
+      () => this.scripts.heal(projectId, scriptId, runId),
+      { subjectId: runId },
     );
   }
 
