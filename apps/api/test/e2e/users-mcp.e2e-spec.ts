@@ -5,7 +5,13 @@ import {
   PROJECT_API_ROUTES,
   USER_API_ROUTES,
 } from '@quality-intelligence/shared/tokens';
-import { bearer, closeTestContext, createTestContext, type TestContext } from '../helpers/app';
+import {
+  addProjectMembers,
+  bearer,
+  closeTestContext,
+  createTestContext,
+  type TestContext,
+} from '../helpers/app';
 
 const MCP_URL = `${API_BASE_PATH}/mcp`;
 const MCP_HEADERS = { Accept: 'application/json, text/event-stream' };
@@ -35,6 +41,7 @@ describe('users, account tokens and the MCP server', () => {
         environments: [{ name: 'dev', baseUrl: 'https://dev.example.com' }],
       })
       .expect(201);
+    await addProjectMembers(ctx, project.body.id);
     projectId = project.body.id;
     await ctx.prisma.requirement.create({
       data: { projectId, title: 'Export invoices', acceptanceCriteria: '- CSV downloads' },
@@ -237,6 +244,7 @@ describe('users, account tokens and the MCP server', () => {
       const tools = await mcp(token, 'tools/list').expect(200);
       expect(tools.body.result.tools.map((tool: { name: string }) => tool.name).sort()).toEqual([
         'get_quality_insights',
+        'get_release_readiness',
         'get_test_run',
         'get_traceability',
         'list_defects',

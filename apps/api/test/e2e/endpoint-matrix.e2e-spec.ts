@@ -12,6 +12,7 @@ import {
 import {
   bearer,
   closeTestContext,
+  addProjectMembers,
   contextHeaders,
   createTestContext,
   type TestContext,
@@ -128,6 +129,7 @@ describe('endpoint matrix', () => {
       .set(bearer(ctx.tokens.admin))
       .send({ name: 'Matrix', environments: [{ name: 'dev', baseUrl: 'https://dev.example.com' }] })
       .expect(201);
+    await addProjectMembers(ctx, project.body.id);
     context = (token) => contextHeaders(token, project.body.id, project.body.environments[0].id);
   });
 

@@ -2,7 +2,14 @@ import type { PastelKey } from '../theme/palette';
 import { DASHBOARD_ROUTE } from './auth';
 import { PERMISSIONS, type Permission } from './roles';
 import { SKILLS_ROUTE } from './skills';
-import { AI_ACTIVITY_ROUTE, DEFECTS_ROUTE, INSIGHTS_ROUTE, TRACEABILITY_ROUTE } from './quality';
+import {
+  AI_ACTIVITY_ROUTE,
+  APPROVALS_ROUTE,
+  DEFECTS_ROUTE,
+  INSIGHTS_ROUTE,
+  RELEASE_READINESS_ROUTE,
+  TRACEABILITY_ROUTE,
+} from './quality';
 import { INTEGRATIONS_ROUTE } from './integrations';
 import { USERS_ROUTE } from './users';
 
@@ -16,6 +23,8 @@ export const AUDIT_LOG_ROUTE = '/audit-log';
 export const NAV_ITEM_KEYS = [
   'dashboard',
   'insights',
+  'releaseReadiness',
+  'approvals',
   'requirements',
   'traceability',
   'testScenarios',
@@ -34,6 +43,8 @@ export type NavItemKey = (typeof NAV_ITEM_KEYS)[number];
 export const NAV_LABELS: Record<NavItemKey, string> = {
   dashboard: 'Dashboard',
   insights: 'Quality Insights',
+  releaseReadiness: 'Release Readiness',
+  approvals: 'Approvals',
   traceability: 'Traceability & Coverage',
   defects: 'Defects',
   integrations: 'Integrations',
@@ -51,6 +62,8 @@ export const NAV_LABELS: Record<NavItemKey, string> = {
 export const NAV_ROUTES: Record<NavItemKey, string> = {
   dashboard: DASHBOARD_ROUTE,
   insights: INSIGHTS_ROUTE,
+  releaseReadiness: RELEASE_READINESS_ROUTE,
+  approvals: APPROVALS_ROUTE,
   traceability: TRACEABILITY_ROUTE,
   defects: DEFECTS_ROUTE,
   integrations: INTEGRATIONS_ROUTE,
@@ -68,6 +81,8 @@ export const NAV_ROUTES: Record<NavItemKey, string> = {
 export const NAV_ACCENTS: Record<NavItemKey, PastelKey> = {
   dashboard: 'lavender',
   insights: 'mint',
+  releaseReadiness: 'peach',
+  approvals: 'lemon',
   traceability: 'sky',
   defects: 'rose',
   integrations: 'peach',
@@ -111,7 +126,11 @@ const NAV_PERMISSIONS: Partial<Record<NavItemKey, Permission>> = {
 };
 
 export const NAV_SECTIONS = [
-  { key: 'overview', label: 'Overview', items: ['dashboard', 'insights'] },
+  {
+    key: 'overview',
+    label: 'Overview',
+    items: ['dashboard', 'insights', 'releaseReadiness', 'approvals'],
+  },
   {
     key: 'design',
     label: 'Requirements & design',

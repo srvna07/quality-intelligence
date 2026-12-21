@@ -70,6 +70,8 @@ export class RunnerService implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(RunnerService.name);
   private readonly queue: string[] = [];
   private readonly active = new Map<string, ActiveRun>();
+  /** Runs taken off the queue whose process is being prepared; counted towards concurrency. */
+  private readonly starting = new Map<string, Promise<void>>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -104,6 +106,9 @@ export class RunnerService implements OnModuleInit, OnApplicationShutdown {
   }
 
   async stop(runId: string): Promise<boolean> {
+    // A run that is still starting is stopped as soon as its process exists.
+    const pending = this.starting.get(runId);
+    if (pending) await pending;
     const queuedIndex = this.queue.indexOf(runId);
     if (queuedIndex >= 0) {
       this.queue.splice(queuedIndex, 1);
@@ -118,13 +123,20 @@ export class RunnerService implements OnModuleInit, OnApplicationShutdown {
   }
 
   private pump(): void {
-    while (this.active.size < getConfig().RUNNER_MAX_CONCURRENCY && this.queue.length > 0) {
+    const max = getConfig().RUNNER_MAX_CONCURRENCY;
+    while (this.active.size + this.starting.size < max && this.queue.length > 0) {
       const runId = this.queue.shift();
       if (runId) {
-        this.start(runId).catch((error: unknown) => {
-          this.logger.error(`Run ${runId} could not start (${errorSummary(error)})`);
-          void this.finish(runId, 'error', emptyState(), null, RUN_MESSAGES.runnerUnavailable);
-        });
+        const started = this.start(runId)
+          .catch(async (error: unknown) => {
+            this.logger.error(`Run ${runId} could not start (${errorSummary(error)})`);
+            await this.finish(runId, 'error', emptyState(), null, RUN_MESSAGES.runnerUnavailable);
+          })
+          .finally(() => {
+            this.starting.delete(runId);
+            this.pump();
+          });
+        this.starting.set(runId, started);
       }
     }
   }

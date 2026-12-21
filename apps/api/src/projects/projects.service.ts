@@ -29,8 +29,10 @@ export class ProjectsService {
     private readonly crypto: CryptoService,
   ) {}
 
-  async list(): Promise<Project[]> {
+  /** Lists projects; pass the ids a user may see, or null for all. */
+  async list(projectIds: string[] | null = null): Promise<Project[]> {
     const rows = await this.prisma.project.findMany({
+      where: projectIds === null ? undefined : { id: { in: projectIds } },
       select: projectSelect,
       orderBy: { name: 'asc' },
     });

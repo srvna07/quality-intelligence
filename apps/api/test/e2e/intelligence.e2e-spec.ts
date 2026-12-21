@@ -11,6 +11,7 @@ import type { AiJob } from '@quality-intelligence/shared/types';
 import {
   bearer,
   closeTestContext,
+  addProjectMembers,
   contextHeaders,
   createTestContext,
   settleJob,
@@ -46,6 +47,7 @@ describe('quality intelligence: coverage, review, insights, investigation and de
         environments: [{ name: 'qa', baseUrl: 'https://todo.example.com' }],
       })
       .expect(201);
+    await addProjectMembers(ctx, project.body.id);
     projectId = project.body.id;
     const environmentId = project.body.environments[0].id;
     headers = (token) => contextHeaders(token, projectId, environmentId);

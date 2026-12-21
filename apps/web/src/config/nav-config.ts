@@ -2,6 +2,8 @@ import { lazy, type ComponentType } from 'react';
 import type { SvgIconComponent } from '@mui/icons-material';
 import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
 import BugReportOutlined from '@mui/icons-material/BugReportOutlined';
+import AssignmentTurnedInOutlined from '@mui/icons-material/AssignmentTurnedInOutlined';
+import RocketLaunchOutlined from '@mui/icons-material/RocketLaunchOutlined';
 import HubOutlined from '@mui/icons-material/HubOutlined';
 import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
 import PeopleOutlined from '@mui/icons-material/PeopleOutlined';
@@ -16,6 +18,8 @@ import PlayCircleOutlined from '@mui/icons-material/PlayCircleOutlined';
 import PsychologyOutlined from '@mui/icons-material/PsychologyOutlined';
 import { NAV_ITEMS } from '@quality-intelligence/shared/tokens';
 import type { NavItem, NavItemKey } from '@quality-intelligence/shared/tokens';
+const ApprovalsPage = lazy(() => import('../pages/approvals-page'));
+const ReleaseReadinessPage = lazy(() => import('../pages/release-readiness-page'));
 const AiActivityPage = lazy(() => import('../pages/ai-activity-page'));
 const DefectsPage = lazy(() => import('../pages/defects-page'));
 const InsightsPage = lazy(() => import('../pages/insights-page'));
@@ -48,6 +52,8 @@ const navViews: Record<NavItemKey, NavView> = {
   skills: { icon: PsychologyOutlined, page: SkillsPage },
   auditLog: { icon: ManageSearchOutlined, page: AuditLogPage },
   insights: { icon: InsightsOutlined, page: InsightsPage },
+  releaseReadiness: { icon: RocketLaunchOutlined, page: ReleaseReadinessPage },
+  approvals: { icon: AssignmentTurnedInOutlined, page: ApprovalsPage },
   traceability: { icon: RouteOutlined, page: TraceabilityPage },
   defects: { icon: BugReportOutlined, page: DefectsPage },
   integrations: { icon: HubOutlined, page: IntegrationsPage },

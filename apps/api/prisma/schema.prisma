@@ -21,8 +21,9 @@ model User {
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  refreshTokens RefreshToken[]
-  apiTokens     ApiToken[]
+  refreshTokens  RefreshToken[]
+  apiTokens      ApiToken[]
+  projectMembers ProjectMember[]
 
   @@map("users")
 }
@@ -56,8 +57,27 @@ model Project {
   failureAnalyses FailureAnalysis[]
   defects         Defect[]
   insightReports  InsightReport[]
+  members         ProjectMember[]
+
+  /// Monthly AI token budget for this project; null uses AI_PROJECT_MONTHLY_TOKEN_LIMIT.
+  aiMonthlyTokenLimit Int? @map("ai_monthly_token_limit")
 
   @@map("projects")
+}
+
+/// Who can see and work in a project. Admins can open every project without a membership.
+model ProjectMember {
+  projectId String   @map("project_id")
+  userId    String   @map("user_id")
+  addedById String?  @map("added_by_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@index([userId])
+  @@map("project_members")
 }
 
 model Environment {
@@ -491,6 +511,10 @@ model AiJob {
   llmCalls         Int         @default(0) @map("llm_calls")
   promptTokens     Int         @default(0) @map("prompt_tokens")
   completionTokens Int         @default(0) @map("completion_tokens")
+  /// Model calls that were retried (transient errors or invalid output).
+  llmRetries       Int         @default(0) @map("llm_retries")
+  /// Estimated cost from the configured price per million tokens; null when no price is set.
+  costUsd          Float?      @map("cost_usd")
   durationMs       Int?        @map("duration_ms")
   createdById      String?     @map("created_by_id")
   createdAt        DateTime    @default(now()) @map("created_at")

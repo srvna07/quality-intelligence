@@ -20,6 +20,8 @@ export const aiJobSchema = z.object({
   llmCalls: z.number().int().nonnegative().optional(),
   promptTokens: z.number().int().nonnegative().optional(),
   completionTokens: z.number().int().nonnegative().optional(),
+  llmRetries: z.number().int().nonnegative().optional(),
+  costUsd: z.number().nonnegative().nullable().optional(),
   durationMs: z.number().int().nonnegative().nullable().optional(),
   createdByEmail: z.string().nullable().optional(),
 });
@@ -27,6 +29,21 @@ export type AiJob = z.infer<typeof aiJobSchema>;
 
 export const aiJobSummarySchema = aiJobSchema.omit({ result: true });
 export type AiJobSummary = z.infer<typeof aiJobSummarySchema>;
+
+export const aiBudgetSchema = z.object({
+  /** Tokens allowed per calendar month (UTC); null means no limit. */
+  monthlyTokenLimit: z.number().int().positive().nullable(),
+  /** Whether the limit is this project's own or the platform default. */
+  source: z.enum(['project', 'default', 'none']),
+  usedThisMonth: z.number().int().nonnegative(),
+});
+export type AiBudget = z.infer<typeof aiBudgetSchema>;
+
+export const aiBudgetInputSchema = z.object({
+  /** null falls back to the platform default. */
+  monthlyTokenLimit: z.number().int().positive().max(1_000_000_000).nullable(),
+});
+export type AiBudgetInput = z.infer<typeof aiBudgetInputSchema>;
 
 export const aiJobPageSchema = z.object({
   items: z.array(aiJobSummarySchema),
@@ -39,7 +56,10 @@ export const aiJobPageSchema = z.object({
     llmCalls: z.number().int().nonnegative(),
     promptTokens: z.number().int().nonnegative(),
     completionTokens: z.number().int().nonnegative(),
+    llmRetries: z.number().int().nonnegative().default(0),
+    costUsd: z.number().nonnegative().nullable().default(null),
   }),
+  budget: aiBudgetSchema.optional(),
 });
 export type AiJobPage = z.infer<typeof aiJobPageSchema>;
 

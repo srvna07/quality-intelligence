@@ -1,11 +1,10 @@
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
-import type { z } from 'zod';
 import { messages } from '../config/messages';
 import { ApiError } from './api-client';
 
 export function applyApiFieldErrors<T extends FieldValues>(
   error: unknown,
-  schema: z.AnyZodObject,
+  schema: { shape: Record<string, unknown> },
   setError: UseFormSetError<T>,
 ) {
   if (!(error instanceof ApiError)) return;

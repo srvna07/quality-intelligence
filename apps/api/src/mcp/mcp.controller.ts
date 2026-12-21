@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiExcludeController } from '@nestjs/swagger';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { Request, Response } from 'express';
+import type { UserProfile } from '@quality-intelligence/shared/types';
 import { getConfig } from '../common/config/env.config';
 import { errorSummary } from '../common/utils/error-summary.util';
 import { McpServerFactory } from './mcp-server.factory';
@@ -29,7 +30,7 @@ export class McpController {
       response.status(HttpStatus.NOT_FOUND).end();
       return;
     }
-    const server = this.factory.create();
+    const server = this.factory.create((request as Request & { user: UserProfile }).user);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

@@ -73,7 +73,7 @@ export type CreateIntegrationInput = z.input<typeof createIntegrationInputSchema
 /** Settings can change; a new token replaces the stored one only when given. */
 export const updateIntegrationInputSchema = z.object({
   name: nameSchema,
-  config: z.record(z.unknown()).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
   token: optionalToken,
 });
 export type UpdateIntegrationInput = z.input<typeof updateIntegrationInputSchema>;
@@ -120,7 +120,7 @@ export const integrationSchema = z.object({
   projectId: z.string().uuid(),
   provider: z.enum(INTEGRATION_PROVIDERS),
   name: z.string(),
-  config: z.record(z.unknown()),
+  config: z.record(z.string(), z.unknown()),
   externalKey: z.string(),
   hasToken: z.boolean(),
   status: z.enum(INTEGRATION_STATUSES),

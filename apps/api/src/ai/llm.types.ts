@@ -61,5 +61,7 @@ export interface LlmUsage {
   calls: number;
   promptTokens: number;
   completionTokens: number;
+  /** Attempts that failed and were retried (transient errors or output that failed validation). */
+  retries: number;
   model: string | null;
 }

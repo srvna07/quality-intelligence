@@ -1,20 +1,30 @@
 import {
+  Body,
   Controller,
   Get,
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { z } from 'zod';
-import { AI_JOB_MESSAGES, AI_JOBS_CONTROLLER_PATH } from '@quality-intelligence/shared/tokens';
 import {
+  AI_JOB_MESSAGES,
+  AI_JOBS_CONTROLLER_PATH,
+  PERMISSIONS,
+} from '@quality-intelligence/shared/tokens';
+import {
+  aiBudgetInputSchema,
   aiJobListQuerySchema,
+  type AiBudget,
+  type AiBudgetInput,
   type AiJob,
   type AiJobPage,
 } from '@quality-intelligence/shared/types';
+import { RequirePermission } from '../auth/permissions.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import {
@@ -44,6 +54,22 @@ export class AiJobsController {
     query: z.output<typeof aiJobListQuerySchema>,
   ): Promise<AiJobPage> {
     return this.jobs.list(projectId, query);
+  }
+
+  @Get('budget')
+  @ApiOperation({ summary: "This project's monthly AI token budget and use" })
+  budget(@ProjectContext() { projectId }: ProjectContextValue): Promise<AiBudget> {
+    return this.jobs.budget(projectId);
+  }
+
+  @RequirePermission(PERMISSIONS.projectsManage)
+  @Put('budget')
+  @ApiOperation({ summary: "Set this project's monthly AI token budget (null uses the default)" })
+  setBudget(
+    @ProjectContext() { projectId }: ProjectContextValue,
+    @Body(new ZodValidationPipe(aiBudgetInputSchema)) input: AiBudgetInput,
+  ): Promise<AiBudget> {
+    return this.jobs.setBudget(projectId, input.monthlyTokenLimit);
   }
 
   @Get(':jobId')

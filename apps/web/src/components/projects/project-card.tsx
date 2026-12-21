@@ -2,6 +2,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
+import GroupOutlined from '@mui/icons-material/GroupOutlined';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import ListItemButton from '@mui/material/ListItemButton';
@@ -22,6 +23,7 @@ import {
 } from '@quality-intelligence/shared/tokens';
 import type { Environment, Project } from '@quality-intelligence/shared/types';
 import { messages } from '../../config/messages';
+import { qualityMessages } from '../../config/quality-messages';
 import {
   environmentActionsSx,
   environmentItemSx,
@@ -47,6 +49,7 @@ export interface ProjectCardProps {
   onSelect: (environment: Environment) => void;
   onEdit: () => void;
   onDelete: () => void;
+  onManageMembers?: () => void;
   onAddEnvironment: () => void;
   onEditEnvironment: (environment: Environment) => void;
   onDeleteEnvironment: (environment: Environment) => void;
@@ -61,6 +64,7 @@ export function ProjectCard({
   onSelect,
   onEdit,
   onDelete,
+  onManageMembers,
   onAddEnvironment,
   onEditEnvironment,
   onDeleteEnvironment,
@@ -79,6 +83,13 @@ export function ProjectCard({
           </Typography>
           {project.domain && <Chip label={project.domain} size="small" variant="outlined" />}
         </Box>
+        {canManage && onManageMembers && (
+          <Tooltip title={qualityMessages.members.manage}>
+            <IconButton onClick={onManageMembers} aria-label={qualityMessages.members.manage}>
+              <GroupOutlined />
+            </IconButton>
+          </Tooltip>
+        )}
         {canManage && (
           <Tooltip title={messages.projects.editProject}>
             <IconButton onClick={onEdit} aria-label={messages.projects.editProject}>

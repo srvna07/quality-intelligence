@@ -20,7 +20,7 @@ import {
   AI_TEMPERATURE,
 } from '../common/constants';
 import { errorSummary } from '../common/utils/error-summary.util';
-import { recordLlmUsage } from './llm-usage.context';
+import { recordLlmRetry, recordLlmUsage } from './llm-usage.context';
 import type {
   JsonGenerationRequest,
   LlmMessage,
@@ -153,7 +153,10 @@ export class LlmService {
         feedback = validationFeedback(result.error);
         this.logger.warn(`${label}: attempt ${attempt} returned output that failed validation`);
       }
-      if (attempt < AI_MAX_ATTEMPTS) await sleep(backoffDelay(attempt));
+      if (attempt < AI_MAX_ATTEMPTS) {
+        recordLlmRetry();
+        await sleep(backoffDelay(attempt));
+      }
     }
     throw new BadGatewayException(AI_MESSAGES.failed);
   }
@@ -197,7 +200,10 @@ export class LlmService {
           text,
         };
       }
-      if (attempt < AI_MAX_ATTEMPTS) await sleep(backoffDelay(attempt));
+      if (attempt < AI_MAX_ATTEMPTS) {
+        recordLlmRetry();
+        await sleep(backoffDelay(attempt));
+      }
     }
     throw new BadGatewayException(AI_MESSAGES.failed);
   }

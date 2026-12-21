@@ -1,7 +1,9 @@
 import { PROJECT_API_ROUTES } from '@quality-intelligence/shared/tokens';
+import { z } from 'zod';
 import {
   environmentSchema,
   projectListSchema,
+  projectMemberSchema,
   projectSchema,
 } from '@quality-intelligence/shared/types';
 import type {
@@ -59,5 +61,29 @@ export async function updateEnvironment(
       PROJECT_API_ROUTES.environment(projectId, environmentId),
       jsonRequest('PATCH', data),
     ),
+  );
+}
+
+export const projectMembersQueryKey = (projectId: string) =>
+  ['project-members', projectId] as const;
+const memberList = z.array(projectMemberSchema);
+
+export async function listProjectMembers(projectId: string) {
+  return memberList.parse(await authFetchJson(PROJECT_API_ROUTES.members(projectId)));
+}
+
+export async function listMemberCandidates(projectId: string) {
+  return memberList.parse(await authFetchJson(PROJECT_API_ROUTES.memberCandidates(projectId)));
+}
+
+export async function addProjectMember(projectId: string, userId: string) {
+  return memberList.parse(
+    await authFetchJson(PROJECT_API_ROUTES.members(projectId), jsonRequest('POST', { userId })),
+  );
+}
+
+export async function removeProjectMember(projectId: string, userId: string) {
+  return memberList.parse(
+    await authFetchJson(PROJECT_API_ROUTES.member(projectId, userId), deleteRequest),
   );
 }

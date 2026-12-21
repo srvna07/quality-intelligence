@@ -7,6 +7,7 @@ import {
   OnModuleInit,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import type { LlmUsage } from '../ai/llm.types';
 import { Prisma, type AiJob as AiJobRow } from '@prisma/client';
 import { z } from 'zod';
 import {
@@ -19,6 +20,7 @@ import {
   aiJobErrorSchema,
   aiJobListQuerySchema,
   aiJobSummarySchema,
+  type AiBudget,
   type AiJob,
   type AiJobError,
   type AiJobPage,
@@ -65,9 +67,23 @@ const toJob = (row: AiJobRow, createdByEmail?: string | null): AiJob => ({
   llmCalls: row.llmCalls,
   promptTokens: row.promptTokens,
   completionTokens: row.completionTokens,
+  llmRetries: row.llmRetries,
+  costUsd: row.costUsd,
   durationMs: row.durationMs,
   createdByEmail: createdByEmail ?? null,
 });
+
+const TOKENS_PER_MILLION = 1_000_000;
+
+/** Estimated cost from the configured prices; null when no price is configured. */
+export function estimateCostUsd(promptTokens: number, completionTokens: number): number | null {
+  const { LLM_PRICE_INPUT_PER_MTOK: input, LLM_PRICE_OUTPUT_PER_MTOK: output } = getConfig();
+  if (input === 0 && output === 0) return null;
+  return (promptTokens * input + completionTokens * output) / TOKENS_PER_MILLION;
+}
+
+const startOfMonthUtc = (now = new Date()) =>
+  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 
 /**
  * Runs long AI work in the background and keeps its state in the database, so a job survives
@@ -101,6 +117,13 @@ export class AiJobsService implements OnModuleInit {
   ): Promise<AiJob> {
     if (this.running >= getConfig().AI_JOB_CONCURRENCY) {
       throw new ServiceUnavailableException(AI_JOB_MESSAGES.queueFull);
+    }
+    const budget = await this.budget(projectId);
+    if (budget.monthlyTokenLimit !== null && budget.usedThisMonth >= budget.monthlyTokenLimit) {
+      throw new HttpException(
+        AI_JOB_MESSAGES.budgetExceeded(budget.monthlyTokenLimit),
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
     const row = await this.prisma.aiJob.create({
       data: {
@@ -161,7 +184,13 @@ export class AiJobsService implements OnModuleInit {
       this.prisma.aiJob.aggregate({
         where: { projectId },
         _count: { _all: true },
-        _sum: { llmCalls: true, promptTokens: true, completionTokens: true },
+        _sum: {
+          llmCalls: true,
+          promptTokens: true,
+          completionTokens: true,
+          llmRetries: true,
+          costUsd: true,
+        },
       }),
       this.prisma.aiJob.count({ where: { projectId, status: 'failed' } }),
     ]);
@@ -184,14 +213,46 @@ export class AiJobsService implements OnModuleInit {
         llmCalls: sums._sum.llmCalls ?? 0,
         promptTokens: sums._sum.promptTokens ?? 0,
         completionTokens: sums._sum.completionTokens ?? 0,
+        llmRetries: sums._sum.llmRetries ?? 0,
+        costUsd: sums._sum.costUsd ?? null,
       },
+      budget: await this.budget(projectId),
     };
+  }
+
+  /** The project's monthly token budget and what it has used since the 1st (UTC). */
+  async budget(projectId: string): Promise<AiBudget> {
+    const [project, used] = await Promise.all([
+      this.prisma.project.findUnique({
+        where: { id: projectId },
+        select: { aiMonthlyTokenLimit: true },
+      }),
+      this.prisma.aiJob.aggregate({
+        where: { projectId, createdAt: { gte: startOfMonthUtc() } },
+        _sum: { promptTokens: true, completionTokens: true },
+      }),
+    ]);
+    const fallback = getConfig().AI_PROJECT_MONTHLY_TOKEN_LIMIT;
+    const own = project?.aiMonthlyTokenLimit ?? null;
+    return {
+      monthlyTokenLimit: own ?? (fallback > 0 ? fallback : null),
+      source: own !== null ? 'project' : fallback > 0 ? 'default' : 'none',
+      usedThisMonth: (used._sum.promptTokens ?? 0) + (used._sum.completionTokens ?? 0),
+    };
+  }
+
+  async setBudget(projectId: string, monthlyTokenLimit: number | null): Promise<AiBudget> {
+    await this.prisma.project.update({
+      where: { id: projectId },
+      data: { aiMonthlyTokenLimit: monthlyTokenLimit },
+    });
+    return this.budget(projectId);
   }
 
   private async finish(
     jobId: string,
     startedAt: number,
-    usage: { calls: number; promptTokens: number; completionTokens: number; model: string | null },
+    usage: LlmUsage,
     outcome: { status: 'succeeded'; result: unknown } | { status: 'failed'; error: AiJobError },
   ): Promise<void> {
     this.running = Math.max(0, this.running - 1);
@@ -208,6 +269,8 @@ export class AiJobsService implements OnModuleInit {
           llmCalls: usage.calls,
           promptTokens: usage.promptTokens,
           completionTokens: usage.completionTokens,
+          llmRetries: usage.retries,
+          costUsd: estimateCostUsd(usage.promptTokens, usage.completionTokens),
         },
       })
       .catch((error: unknown) => {

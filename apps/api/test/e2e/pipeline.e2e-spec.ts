@@ -16,6 +16,7 @@ import type { AiJob, RunEvent, TestRunDetail } from '@quality-intelligence/share
 import {
   bearer,
   closeTestContext,
+  addProjectMembers,
   contextHeaders,
   createTestContext,
   settleJob,
@@ -62,6 +63,7 @@ describe('AI pipeline, scripts, runs and healing', () => {
       .set(bearer(ctx.tokens.admin))
       .send({ name: 'Todos', environments: [{ name: 'qa', baseUrl: site.url }] })
       .expect(201);
+    await addProjectMembers(ctx, project.body.id);
     headers = (token) => contextHeaders(token, project.body.id, project.body.environments[0].id);
     const requirement = await ctx
       .http()

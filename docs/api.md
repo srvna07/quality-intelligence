@@ -6,12 +6,12 @@ Base path: `/api/v1`. Swagger UI at `/api/docs` when `SWAGGER_ENABLED=true`.
 
 - `POST /auth/login` returns an access token and sets an HttpOnly refresh cookie. Send `Authorization: Bearer <token>`.
 - `POST /auth/refresh`, `POST /auth/logout`.
-- Project-scoped routes need `x-project-id` (and `x-environment-id` where an environment matters).
+- Project-scoped routes need `x-project-id` (and `x-environment-id` where an environment matters). The caller must be a member of that project, or an admin; otherwise the API answers 403 and records the attempt in the audit log.
 - Errors use `{ statusCode, message, error }`. Validation errors list each field.
 
 ## AI jobs
 
-Slow AI calls return `202 { jobId }`. Poll `GET /ai-jobs/:jobId` until `status` is `succeeded` (with `result`) or `failed` (with `error`). `GET /ai-jobs?page=&kind=&status=` lists jobs with usage totals. `GET /ai/status` reports gateway reachability and models.
+Slow AI calls return `202 { jobId }`. When the project's monthly token budget is used up, they return 429 instead. Poll `GET /ai-jobs/:jobId` until `status` is `succeeded` (with `result`) or `failed` (with `error`). `GET /ai-jobs?page=&kind=&status=` lists jobs with usage totals. `GET /ai/status` reports gateway reachability and models.
 
 ## Endpoints added by the platform upgrade
 
@@ -35,6 +35,13 @@ Slow AI calls return `202 { jobId }`. Poll `GET /ai-jobs/:jobId` until `status` 
 | `POST /integrations/:id/test`, `/sync`, `/disconnect`, `/reconnect` | projects.manage | Connection lifecycle and sync |
 | `DELETE /integrations/:id` | projects.manage | Remove |
 | `GET, POST /requirements/:id/assessment` | member | Latest work item assessment; assess (job) |
+| `GET /projects/:id/members` | member | Project members |
+| `GET /projects/:id/members/candidates` | projects.manage | Active users who can be added |
+| `POST /projects/:id/members`, `DELETE /projects/:id/members/:userId` | projects.manage | Add or remove a member |
+| `GET /ai-jobs/budget` | member | Monthly token budget and use |
+| `PUT /ai-jobs/budget` | projects.manage | Set the project's budget (`null` uses the default) |
+| `GET /quality/release-readiness` | member | Gates, verdict and risk-ranked regression list |
+| `GET /quality/approvals` | member | Everything waiting for review |
 | `GET, POST /users`, `PATCH /users/:id` | users.manage | User administration |
 | `POST /users/:id/deactivate`, `/reactivate`, `/reset-password` | users.manage | Account state |
 | `POST /account/password` | signed in | Change own password |

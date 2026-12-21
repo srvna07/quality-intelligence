@@ -18,7 +18,9 @@ import {
   type ApplyGapInput,
   type LatestCoverageResponse,
   type LatestReviewResponse,
+  type ApprovalQueue,
   type QualityInsights,
+  type ReleaseReadiness,
   type TestScenario,
   type TraceabilityMatrix,
 } from '@quality-intelligence/shared/types';
@@ -33,7 +35,9 @@ import {
 } from '../projects/project-context';
 import { RequirementsService } from '../requirements/requirements.service';
 import { TestDesignService } from '../test-design/test-design.service';
+import { ApprovalsService } from './approvals.service';
 import { CoverageService } from './coverage.service';
+import { ReleaseReadinessService } from './release-readiness.service';
 import { InsightsService } from './insights.service';
 import { ReviewService } from './review.service';
 import { TraceabilityService } from './traceability.service';
@@ -51,6 +55,8 @@ export class QualityController {
     private readonly jobs: AiJobsService,
     private readonly requirements: RequirementsService,
     private readonly testDesign: TestDesignService,
+    private readonly readiness: ReleaseReadinessService,
+    private readonly approvals: ApprovalsService,
   ) {}
 
   @Get('traceability')
@@ -137,5 +143,21 @@ export class QualityController {
   @ApiResponse({ status: HttpStatus.ACCEPTED, type: AiJobDto, description: 'Result: insights' })
   summarize(@ProjectContext() { projectId }: ProjectContextValue): Promise<AiJob> {
     return this.jobs.start(projectId, 'insights', () => this.insights.summarize(projectId));
+  }
+
+  @Get('release-readiness')
+  @ApiOperation({
+    summary: 'Release readiness: deterministic gates and a risk-ranked regression list',
+  })
+  releaseReadiness(
+    @ProjectContext() { projectId }: ProjectContextValue,
+  ): Promise<ReleaseReadiness> {
+    return this.readiness.assess(projectId);
+  }
+
+  @Get('approvals')
+  @ApiOperation({ summary: 'Everything waiting for a person: drafts, script fixes and defects' })
+  approvalQueue(@ProjectContext() { projectId }: ProjectContextValue): Promise<ApprovalQueue> {
+    return this.approvals.queue(projectId);
   }
 }

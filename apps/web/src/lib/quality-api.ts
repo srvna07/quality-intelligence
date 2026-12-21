@@ -12,6 +12,9 @@ import {
   type DefectStatus,
 } from '@quality-intelligence/shared/tokens';
 import {
+  aiBudgetSchema,
+  approvalQueueSchema,
+  releaseReadinessSchema,
   aiJobPageSchema,
   aiStatusSchema,
   apiTokenSchema,
@@ -62,6 +65,9 @@ export const qualityKeys = {
   aiStatus: ['ai-status'],
   users: ['users'],
   tokens: ['api-tokens'],
+  budget: (projectId: string | null) => ['ai-budget', projectId],
+  readiness: (projectId: string | null) => ['release-readiness', projectId],
+  approvals: (projectId: string | null) => ['approvals', projectId],
 };
 
 const post = (url: string, body: unknown = {}) => authFetchJson(url, jsonRequest('POST', body));
@@ -219,3 +225,19 @@ export const createApiToken = async (input: CreateApiTokenInput) =>
 
 export const revokeApiToken = (id: string) =>
   authFetchJson(ACCOUNT_API_ROUTES.token(id), deleteRequest);
+
+// ---------------------------------------------------------------- governance and release
+
+export const getAiBudget = async () =>
+  aiBudgetSchema.parse(await authFetchJson(AI_JOB_API_ROUTES.budget));
+
+export const setAiBudget = async (monthlyTokenLimit: number | null) =>
+  aiBudgetSchema.parse(
+    await authFetchJson(AI_JOB_API_ROUTES.budget, jsonRequest('PUT', { monthlyTokenLimit })),
+  );
+
+export const getReleaseReadiness = async () =>
+  releaseReadinessSchema.parse(await authFetchJson(QUALITY_API_ROUTES.releaseReadiness));
+
+export const getApprovals = async () =>
+  approvalQueueSchema.parse(await authFetchJson(QUALITY_API_ROUTES.approvals));

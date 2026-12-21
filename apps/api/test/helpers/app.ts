@@ -87,3 +87,12 @@ export async function settleJob(
   }
   return { body: job.result, job };
 }
+
+/** Adds every seeded test user to a project, as an admin or QA lead would in the app. */
+export async function addProjectMembers(context: TestContext, projectId: string): Promise<void> {
+  const users = await context.prisma.user.findMany({ select: { id: true } });
+  await context.prisma.projectMember.createMany({
+    data: users.map((user) => ({ projectId, userId: user.id })),
+    skipDuplicates: true,
+  });
+}

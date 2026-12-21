@@ -4,6 +4,9 @@ import { INTEGRATION_PROVIDERS } from '../tokens/integrations';
 import { RUN_STATUSES } from '../tokens/runs';
 import { HEALING_CONFIDENCE } from '../tokens/test-design';
 import {
+  APPROVAL_KINDS,
+  GATE_STATUSES,
+  READINESS_VERDICTS,
   DEFECT_SEVERITIES,
   DEFECT_STATUSES,
   FAILURE_CATEGORIES,
@@ -235,3 +238,55 @@ export const qualityInsightsSchema = z.object({
     .nullable(),
 });
 export type QualityInsights = z.infer<typeof qualityInsightsSchema>;
+
+// ---------------------------------------------------------------- release readiness
+
+export const readinessGateSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  status: z.enum(GATE_STATUSES),
+  detail: z.string(),
+});
+export type ReadinessGate = z.infer<typeof readinessGateSchema>;
+
+export const regressionCandidateSchema = z.object({
+  requirementId: z.string().uuid(),
+  title: z.string(),
+  priority: z.enum(REQUIREMENT_PRIORITIES),
+  externalId: z.string().nullable(),
+  riskScore: z.number().int().min(0).max(100),
+  reasons: z.array(z.string()),
+  automated: z.boolean(),
+});
+export type RegressionCandidate = z.infer<typeof regressionCandidateSchema>;
+
+export const releaseReadinessSchema = z.object({
+  verdict: z.enum(READINESS_VERDICTS),
+  qualityScore: z.number().int().min(0).max(100).nullable(),
+  gates: z.array(readinessGateSchema),
+  /** Highest-risk requirements first: run these in regression before a release. */
+  regression: z.array(regressionCandidateSchema),
+  generatedAt: z.coerce.date(),
+});
+export type ReleaseReadiness = z.infer<typeof releaseReadinessSchema>;
+
+// ---------------------------------------------------------------- approvals
+
+export const approvalItemSchema = z.object({
+  kind: z.enum(APPROVAL_KINDS),
+  id: z.string().uuid(),
+  title: z.string(),
+  detail: z.string(),
+  origin: z.enum(['ai', 'manual']),
+  createdAt: z.coerce.date(),
+  /** The page where the item is reviewed, with the id it needs. */
+  link: z.object({ route: z.string(), param: z.string().nullable() }),
+});
+export type ApprovalItem = z.infer<typeof approvalItemSchema>;
+
+export const approvalQueueSchema = z.object({
+  counts: z.record(z.enum(APPROVAL_KINDS), z.number().int().nonnegative()),
+  total: z.number().int().nonnegative(),
+  items: z.array(approvalItemSchema),
+});
+export type ApprovalQueue = z.infer<typeof approvalQueueSchema>;

@@ -34,6 +34,6 @@ export type AuditListQuery = z.input<typeof auditListQuerySchema>;
 export const healthStatusSchema = z.enum(HEALTH_STATUSES);
 export const readinessSchema = z.object({
   status: healthStatusSchema,
-  checks: z.record(healthStatusSchema),
+  checks: z.record(z.string(), healthStatusSchema),
 });
 export type Readiness = z.infer<typeof readinessSchema>;

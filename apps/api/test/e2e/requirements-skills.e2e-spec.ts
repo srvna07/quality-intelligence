@@ -8,6 +8,7 @@ import {
 import {
   bearer,
   closeTestContext,
+  addProjectMembers,
   contextHeaders,
   createTestContext,
   type TestContext,
@@ -54,6 +55,7 @@ describe('requirements, Azure DevOps and skills', () => {
         environments: [{ name: 'qa', baseUrl: 'https://qa.shop.example.com' }],
       })
       .expect(201);
+    await addProjectMembers(ctx, project.body.id);
     projectId = project.body.id;
     environmentId = project.body.environments[0].id;
     headers = (token) => contextHeaders(token, projectId, environmentId);

@@ -1,4 +1,11 @@
 import { useState } from 'react';
+import Button from '@mui/material/Button';
+import LinearProgress from '@mui/material/LinearProgress';
+import Typography from '@mui/material/Typography';
+import { FormDialog } from '../components/form-dialog';
+import { Panel } from '../components/ui/panel';
+import { useAiAction } from '../lib/use-ai-action';
+import { useAuthUser } from '../store';
 import { useQuery } from '@tanstack/react-query';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -19,6 +26,7 @@ import {
   AI_JOB_KIND_LABELS,
   NAV_ACCENTS,
   NAV_LABELS,
+  PERMISSIONS,
   type AiJobKind,
   type AiJobStatus,
   type PastelKey,
@@ -31,7 +39,7 @@ import { ToneChip } from '../components/ui/tone-chip';
 import { messages } from '../config/messages';
 import { qualityMessages } from '../config/quality-messages';
 import { formatDateTime } from '../lib/format-date';
-import { getAiStatus, listAiJobs, qualityKeys } from '../lib/quality-api';
+import { getAiStatus, listAiJobs, qualityKeys, setAiBudget } from '../lib/quality-api';
 import { useAppSelector } from '../store';
 import { tableContainerSx } from './list-page-styles';
 
@@ -49,6 +57,12 @@ const STATUS_LABELS: Record<AiJobStatus, string> = {
 };
 
 const formatNumber = (value: number) => new Intl.NumberFormat().format(value);
+const formatCost = (value: number) =>
+  new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: value < 1 ? 4 : 2,
+  }).format(value);
 
 export default function AiActivityPage() {
   const projectId = useAppSelector((state) => state.projectContext.projectId);
@@ -66,6 +80,15 @@ export default function AiActivityPage() {
     enabled: Boolean(projectId),
   });
   const data = jobs.data;
+  const { can } = useAuthUser();
+  const canManage = can(PERMISSIONS.projectsManage);
+  const [editingBudget, setEditingBudget] = useState(false);
+  const [budgetValue, setBudgetValue] = useState('');
+  const saveBudget = useAiAction((limit: number | null) => setAiBudget(limit), {
+    invalidate: [qualityKeys.aiJobs(projectId)],
+    success: text.budgetSaved,
+  });
+  const budget = data?.budget;
 
   return (
     <>
@@ -118,7 +141,65 @@ export default function AiActivityPage() {
               value={formatNumber(data.totals.failed)}
               accent="rose"
             />
+            <StatTile
+              label={text.cost}
+              value={data.totals.costUsd === null ? '—' : formatCost(data.totals.costUsd)}
+              accent="peach"
+              hint={data.totals.costUsd === null ? text.costUnknown : undefined}
+            />
+            <StatTile
+              label={text.retries}
+              value={formatNumber(data.totals.llmRetries)}
+              accent="lemon"
+            />
           </Box>
+          {budget && (
+            <Panel
+              title={text.budgetTitle}
+              subtitle={
+                budget.source === 'project'
+                  ? text.budgetSourceProject
+                  : budget.source === 'default'
+                    ? text.budgetSourceDefault
+                    : undefined
+              }
+              actions={
+                canManage && (
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      setBudgetValue(
+                        budget.source === 'project' && budget.monthlyTokenLimit
+                          ? String(budget.monthlyTokenLimit)
+                          : '',
+                      );
+                      setEditingBudget(true);
+                    }}
+                  >
+                    {text.budgetEdit}
+                  </Button>
+                )
+              }
+              sx={{ mt: 2 }}
+            >
+              <Typography variant="body2">
+                {budget.monthlyTokenLimit === null
+                  ? text.budgetUnlimited(formatNumber(budget.usedThisMonth))
+                  : text.budgetUsed(
+                      formatNumber(budget.usedThisMonth),
+                      formatNumber(budget.monthlyTokenLimit),
+                    )}
+              </Typography>
+              {budget.monthlyTokenLimit !== null && (
+                <LinearProgress
+                  variant="determinate"
+                  aria-label={text.budgetTitle}
+                  color={budget.usedThisMonth >= budget.monthlyTokenLimit ? 'error' : 'primary'}
+                  value={Math.min(100, (budget.usedThisMonth / budget.monthlyTokenLimit) * 100)}
+                />
+              )}
+            </Panel>
+          )}
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', my: 2 }}>
             <TextField
               select
@@ -154,6 +235,7 @@ export default function AiActivityPage() {
                     <TableCell>{text.columns.status}</TableCell>
                     <TableCell>{text.columns.model}</TableCell>
                     <TableCell align="right">{text.columns.calls}</TableCell>
+                    <TableCell align="right">{text.retries}</TableCell>
                     <TableCell align="right">{text.columns.tokens}</TableCell>
                     <TableCell align="right">{text.columns.duration}</TableCell>
                     <TableCell>{text.columns.started}</TableCell>
@@ -189,6 +271,7 @@ export default function AiActivityPage() {
                       </TableCell>
                       <TableCell>{job.model ?? '—'}</TableCell>
                       <TableCell align="right">{job.llmCalls ?? 0}</TableCell>
+                      <TableCell align="right">{job.llmRetries ?? 0}</TableCell>
                       <TableCell align="right">
                         {formatNumber((job.promptTokens ?? 0) + (job.completionTokens ?? 0))}
                       </TableCell>
@@ -212,6 +295,28 @@ export default function AiActivityPage() {
           )}
         </>
       )}
+      <FormDialog
+        open={editingBudget}
+        title={text.budgetDialog}
+        isPending={saveBudget.isPending}
+        errorMessage={null}
+        onClose={() => setEditingBudget(false)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const limit = budgetValue.trim() ? Number(budgetValue) : null;
+          if (limit !== null && !(limit > 0)) return;
+          saveBudget.mutate(limit, { onSuccess: () => setEditingBudget(false) });
+        }}
+      >
+        <TextField
+          label={text.budgetField}
+          value={budgetValue}
+          onChange={(event) => setBudgetValue(event.target.value.replace(/\D/g, ''))}
+          inputProps={{ inputMode: 'numeric' }}
+          helperText={text.budgetHelp}
+          fullWidth
+        />
+      </FormDialog>
     </>
   );
 }

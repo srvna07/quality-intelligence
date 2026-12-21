@@ -8,6 +8,7 @@ import {
   PROJECT_NAME_MAX_LENGTH,
   URL_MAX_LENGTH,
 } from '../tokens/projects';
+import { USER_ROLES } from '../tokens/roles';
 
 const DOMAIN_PATTERN = /^(?!-)[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
 
@@ -111,3 +112,17 @@ export const projectContextSchema = z.object({
   environmentId: z.string().uuid().nullable(),
 });
 export type ProjectContextSelection = z.infer<typeof projectContextSchema>;
+
+export const projectMemberSchema = z.object({
+  userId: z.string().uuid(),
+  email: z.string(),
+  firstName: z.string(),
+  lastName: z.string(),
+  role: z.enum(USER_ROLES),
+  active: z.boolean(),
+  addedAt: z.coerce.date(),
+});
+export type ProjectMember = z.infer<typeof projectMemberSchema>;
+
+export const addProjectMemberInputSchema = z.object({ userId: z.string().uuid() });
+export type AddProjectMemberInput = z.infer<typeof addProjectMemberInputSchema>;

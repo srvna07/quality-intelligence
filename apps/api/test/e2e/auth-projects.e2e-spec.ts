@@ -153,6 +153,22 @@ describe('auth, projects, health and audit', () => {
     });
 
     it('lists, reads and updates', async () => {
+      // A tester sees a project only after a lead or admin adds them to it.
+      const before = await ctx
+        .http()
+        .get(PROJECT_API_ROUTES.list)
+        .set(bearer(ctx.tokens.tester))
+        .expect(200);
+      expect(before.body.map((project: { id: string }) => project.id)).not.toContain(projectId);
+      const tester = await ctx.prisma.user.findUniqueOrThrow({
+        where: { email: 'tester@qi.test' },
+      });
+      await ctx
+        .http()
+        .post(PROJECT_API_ROUTES.members(projectId))
+        .set(bearer(ctx.tokens.qa_lead))
+        .send({ userId: tester.id })
+        .expect(201);
       const list = await ctx
         .http()
         .get(PROJECT_API_ROUTES.list)
