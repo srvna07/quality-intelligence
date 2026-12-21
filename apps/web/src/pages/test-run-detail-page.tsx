@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
+import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
@@ -34,11 +35,14 @@ import { pageAlertSx } from './list-page-styles';
 import {
   artifactButtonsSx,
   failureBoxSx,
+  failureSummarySx,
   liveViewSx,
   logViewSx,
   panelSx,
   runSplitSx,
   sideStackSx,
+  stepErrorSx,
+  stepHeaderSx,
   stepItemSx,
 } from './test-runner-page-styles';
 
@@ -61,6 +65,8 @@ export default function TestRunDetailPage() {
   const logs = isActive ? live.logs : (run?.logs.split('\n') ?? []);
   const steps = isActive ? live.steps : (run?.steps ?? []);
   const artifacts = isActive && !live.done ? live.artifacts : (run?.artifacts ?? []);
+  const failure = (isActive ? live.failure : null) ?? run?.failure ?? null;
+  const failedStep = steps.find((step) => step.status === 'failed') ?? null;
   const videoName = finished ? findArtifact(artifacts, 'video') : null;
   const video = useArtifactUrl(runId, videoName);
   const screenshotName = finished && !videoName ? findArtifact(artifacts, 'screenshot') : null;
@@ -153,6 +159,22 @@ export default function TestRunDetailPage() {
           {actionError}
         </Alert>
       )}
+      {failure && (
+        <Alert severity="error" sx={pageAlertSx}>
+          <AlertTitle>{messages.runs.whyFailed}</AlertTitle>
+          {failedStep && (
+            <Typography variant="body2">{messages.runs.failedAtStep(failedStep.title)}</Typography>
+          )}
+          <Typography component="div" sx={failureSummarySx}>
+            {failedStep?.error ?? failure.message}
+          </Typography>
+          {!finished && (
+            <Typography variant="caption" color="text.secondary">
+              {messages.runs.stillFinishing}
+            </Typography>
+          )}
+        </Alert>
+      )}
       {run.errorMessage && (
         <Alert severity="warning" sx={pageAlertSx}>
           {run.errorMessage}
@@ -193,13 +215,16 @@ export default function TestRunDetailPage() {
             )}
             {steps.map((step, index) => (
               <Box key={`${index}-${step.title}`} sx={stepItemSx(step.status === 'passed')}>
-                <Typography variant="body2">{step.title}</Typography>
-                <Typography variant="body2">{formatDuration(step.durationMs)}</Typography>
+                <Box sx={stepHeaderSx}>
+                  <Typography variant="body2">{step.title}</Typography>
+                  <Typography variant="body2">{formatDuration(step.durationMs)}</Typography>
+                </Box>
+                {step.error && <Typography sx={stepErrorSx}>{step.error}</Typography>}
               </Box>
             ))}
           </Box>
 
-          {run.failure && (
+          {failure && (
             <Box sx={panelSx}>
               <Typography variant="subtitle2" gutterBottom>
                 {messages.runs.failure}
@@ -210,7 +235,7 @@ export default function TestRunDetailPage() {
                 aria-label={messages.runs.failure}
                 tabIndex={0}
               >
-                {`${run.failure.message}\n\n${run.failure.traceback}`}
+                {`${failure.message}\n\n${failure.traceback}`}
               </Box>
             </Box>
           )}

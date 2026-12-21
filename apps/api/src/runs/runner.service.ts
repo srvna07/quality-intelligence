@@ -9,6 +9,7 @@ import {
   RUN_LOG_MAX_LENGTH,
   RUN_MESSAGES,
   type RunStatus,
+  RUN_STEP_ERROR_MAX_CHARS,
 } from '@quality-intelligence/shared/tokens';
 import {
   runnerMessageSchema,
@@ -224,10 +225,17 @@ export class RunnerService implements OnModuleInit, OnApplicationShutdown {
         state.lastFrame = message.data;
         this.hub.publish(runId, { type: 'frame', data: message.data });
         break;
-      case 'step':
-        state.steps.push(message.step);
-        this.hub.publish(runId, { type: 'step', step: message.step });
+      case 'step': {
+        const step = message.step.error
+          ? {
+              ...message.step,
+              error: this.redact(message.step.error, password).slice(0, RUN_STEP_ERROR_MAX_CHARS),
+            }
+          : message.step;
+        state.steps.push(step);
+        this.hub.publish(runId, { type: 'step', step });
         break;
+      }
       case 'artifact':
         if (!state.artifacts.some((item) => item.name === message.artifact.name)) {
           state.artifacts.push(message.artifact);
@@ -235,11 +243,14 @@ export class RunnerService implements OnModuleInit, OnApplicationShutdown {
         }
         break;
       case 'failure':
-        state.failure ??= {
-          ...message.failure,
-          message: this.redact(message.failure.message, password),
-          traceback: this.redact(message.failure.traceback, password),
-        };
+        if (!state.failure) {
+          state.failure = {
+            ...message.failure,
+            message: this.redact(message.failure.message, password),
+            traceback: this.redact(message.failure.traceback, password),
+          };
+          this.hub.publish(runId, { type: 'failure', failure: state.failure });
+        }
         break;
       case 'result':
         state.passed = message.passed;

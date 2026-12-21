@@ -16,6 +16,7 @@ from .settings import (
     SCREENCAST_FORMAT,
     SCREENCAST_QUALITY,
     SCREENSHOT_TIMEOUT_MS,
+    STEP_ERROR_MAX_CHARS,
     TRACE_FILE,
     TRACEBACK_MAX_CHARS,
     VIDEO_DIR,
@@ -47,11 +48,22 @@ def _screenshot(page: Page, path: str, artifact_name: str) -> None:
     events.emit("artifact", artifact={"kind": "screenshot", "name": artifact_name})
 
 
-def _emit_step(title: str, status: str, started: float) -> None:
-    events.emit(
-        "step",
-        step={"title": title, "status": status, "durationMs": round((time.perf_counter() - started) * 1000)},
-    )
+CALL_LOG_MARKER = "Call log:"
+
+
+def summarize_error(error: BaseException | str) -> str:
+    """The readable part of an error: Playwright's message without its call log, or the assertion."""
+    text = error if isinstance(error, str) else f"{type(error).__name__}: {error}"
+    text = text.split(CALL_LOG_MARKER, 1)[0]
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return " ".join(lines)[:STEP_ERROR_MAX_CHARS]
+
+
+def _emit_step(title: str, status: str, started: float, error: str | None = None) -> None:
+    step = {"title": title, "status": status, "durationMs": round((time.perf_counter() - started) * 1000)}
+    if error:
+        step["error"] = error
+    events.emit("step", step=step)
 
 
 @pytest.fixture
@@ -62,8 +74,8 @@ def step() -> StepRunner:
         events.log(f"Step: {title}")
         try:
             yield
-        except BaseException:
-            _emit_step(title, "failed", started)
+        except BaseException as error:
+            _emit_step(title, "failed", started, summarize_error(error))
             raise
         _emit_step(title, "passed", started)
 
@@ -176,18 +188,18 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo) -> Itera
 
 
 def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    crash = getattr(report.longrepr, "reprcrash", None)
+    message = crash.message if crash is not None else str(report.longrepr)
     if report.when == "call" or (report.when == "setup" and report.failed):
-        events.emit(
-            "step",
-            step={
-                "title": report.nodeid.split("::")[-1],
-                "status": "passed" if report.passed else "failed",
-                "durationMs": round(report.duration * 1000),
-            },
-        )
+        step = {
+            "title": report.nodeid.split("::")[-1],
+            "status": "passed" if report.passed else "failed",
+            "durationMs": round(report.duration * 1000),
+        }
+        if report.failed:
+            step["error"] = summarize_error(message)
+        events.emit("step", step=step)
     if report.failed:
-        crash = getattr(report.longrepr, "reprcrash", None)
-        message = crash.message if crash is not None else str(report.longrepr)
         events.emit(
             "failure",
             failure={

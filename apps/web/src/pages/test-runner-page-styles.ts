@@ -70,13 +70,33 @@ export const sideStackSx: SxProps<Theme> = {
 };
 
 export const stepItemSx = (passed: boolean): SxProps<Theme> => ({
-  display: 'flex',
-  justifyContent: 'space-between',
-  gap: 1,
   p: 1,
   borderRadius: `${radii.sm}px`,
   bgcolor: passed ? 'pastel.mint.light' : 'pastel.rose.light',
+  '& + &': { mt: 0.5 },
 });
+
+export const stepHeaderSx: SxProps<Theme> = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  gap: 1,
+  overflowWrap: 'anywhere',
+};
+
+export const stepErrorSx: SxProps<Theme> = {
+  mt: 0.5,
+  fontFamily: monospaceFontFamily,
+  fontSize: fontSizes.xs,
+  color: 'error.dark',
+  overflowWrap: 'anywhere',
+};
+
+export const failureSummarySx: SxProps<Theme> = {
+  fontFamily: monospaceFontFamily,
+  fontSize: fontSizes.sm,
+  overflowWrap: 'anywhere',
+  mt: 0.5,
+};
 
 export const artifactButtonsSx: SxProps<Theme> = {
   display: 'flex',

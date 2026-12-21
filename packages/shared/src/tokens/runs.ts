@@ -78,3 +78,6 @@ export const RUN_MESSAGES = {
   stoppedByUser: 'Stopped by a user.',
   socketUnauthorized: 'Live view needs a valid session.',
 } as const;
+
+/** Longest step error kept; the full traceback stays in the run's failure. */
+export const RUN_STEP_ERROR_MAX_CHARS = 500;

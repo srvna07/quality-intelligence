@@ -257,7 +257,10 @@ export const messages = {
     noLogs: 'No logs yet.',
     steps: 'Steps',
     noSteps: 'No steps reported yet.',
-    failure: 'Failure',
+    failure: 'Failure details',
+    whyFailed: 'Why it failed',
+    failedAtStep: (step: string) => `Failed at: ${step}`,
+    stillFinishing: 'The test has failed. The recording and trace are still being saved.',
     artifacts: 'Artifacts',
     noArtifacts: 'Artifacts appear when the run finishes.',
     traceHint:

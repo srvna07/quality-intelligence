@@ -59,6 +59,7 @@ export class LiveRunsGateway implements OnGatewayConnection {
       live.logs.slice(-SOCKET_BACKLOG_LOG_LINES).forEach((line) => send({ type: 'log', line }));
       live.steps.forEach((step) => send({ type: 'step', step }));
       live.artifacts.forEach((artifact) => send({ type: 'artifact', artifact }));
+      if (live.failure) send({ type: 'failure', failure: live.failure });
       if (live.lastFrame) send({ type: 'frame', data: live.lastFrame });
     } else if (!ACTIVE_RUN_STATUSES.includes(run.status)) {
       send({ type: 'done', status: run.status });

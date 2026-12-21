@@ -27,6 +27,8 @@ export const runStepSchema = z.object({
   title: z.string(),
   status: z.enum(['passed', 'failed']),
   durationMs: z.number().nonnegative(),
+  /** Why a failed step failed, in one or two lines, so nobody has to read a traceback. */
+  error: z.string().optional(),
 });
 export type RunStep = z.infer<typeof runStepSchema>;
 
@@ -85,6 +87,7 @@ export const runEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('frame'), data: z.string() }),
   z.object({ type: z.literal('step'), step: runStepSchema }),
   z.object({ type: z.literal('artifact'), artifact: runArtifactSchema }),
+  z.object({ type: z.literal('failure'), failure: runFailureSchema }),
   z.object({ type: z.literal('done'), status: runStatusSchema }),
 ]);
 export type RunEvent = z.infer<typeof runEventSchema>;

@@ -7,7 +7,7 @@ import {
   type RunStatus,
 } from '@quality-intelligence/shared/tokens';
 import { runEventSchema } from '@quality-intelligence/shared/types';
-import type { RunArtifact, RunStep } from '@quality-intelligence/shared/types';
+import type { RunArtifact, RunFailure, RunStep } from '@quality-intelligence/shared/types';
 import { env } from '../config/env';
 import { getAccessToken } from './authorized-fetch';
 import { runQueryKey } from './runs-api';
@@ -24,6 +24,7 @@ export interface LiveRunState {
   logs: string[];
   steps: RunStep[];
   artifacts: RunArtifact[];
+  failure: RunFailure | null;
   done: boolean;
 }
 
@@ -34,6 +35,7 @@ const initialState: LiveRunState = {
   logs: [],
   steps: [],
   artifacts: [],
+  failure: null,
   done: false,
 };
 
@@ -76,6 +78,8 @@ export function useLiveRun(runId: string, enabled: boolean): LiveRunState {
               return { ...current, steps: [...current.steps, event.step] };
             case 'artifact':
               return { ...current, artifacts: [...current.artifacts, event.artifact] };
+            case 'failure':
+              return { ...current, failure: current.failure ?? event.failure };
             case 'done':
               finished = true;
               return { ...current, status: event.status, done: true };
