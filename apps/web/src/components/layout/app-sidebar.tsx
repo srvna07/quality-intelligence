@@ -10,10 +10,13 @@ import ListItemText from '@mui/material/ListItemText';
 import ListSubheader from '@mui/material/ListSubheader';
 import Toolbar from '@mui/material/Toolbar';
 import Tooltip from '@mui/material/Tooltip';
+import { useTheme } from '@mui/material/styles';
 import { NAV_SECTIONS } from '@quality-intelligence/shared/tokens';
 import { messages } from '../../config/messages';
 import { navEntries } from '../../config/nav-config';
 import { useAuthUser } from '../../store';
+import { useColorMode } from '../../theme/color-mode';
+import { navTone } from '../../theme/nav-tone';
 import {
   navChipSx,
   navIconTileSx,
@@ -22,6 +25,7 @@ import {
   navListSx,
   navSectionSx,
   sidebarSx,
+  sidebarTopSpacerSx,
 } from './app-layout-styles';
 
 export interface AppSidebarProps {
@@ -31,6 +35,8 @@ export interface AppSidebarProps {
 export function AppSidebar({ collapsed }: AppSidebarProps) {
   const { pathname } = useLocation();
   const { can } = useAuthUser();
+  const { navColor, navIntensity } = useColorMode();
+  const tone = navTone(useTheme(), navColor, navIntensity);
   const visibleEntries = navEntries.filter((entry) => !entry.permission || can(entry.permission));
   const sections = NAV_SECTIONS.map((section) => ({
     label: section.label,
@@ -38,8 +44,8 @@ export function AppSidebar({ collapsed }: AppSidebarProps) {
   })).filter((section) => section.entries.length > 0);
 
   return (
-    <Drawer variant="permanent" sx={sidebarSx(collapsed)}>
-      <Toolbar />
+    <Drawer variant="permanent" sx={sidebarSx(collapsed, tone)}>
+      <Toolbar sx={sidebarTopSpacerSx} />
       <Box component="nav" aria-label={messages.layout.navigationLabel}>
         {sections.map((section) => (
           <List
@@ -48,7 +54,7 @@ export function AppSidebar({ collapsed }: AppSidebarProps) {
             aria-label={section.label}
             subheader={
               collapsed ? undefined : (
-                <ListSubheader disableSticky sx={navSectionSx}>
+                <ListSubheader disableSticky sx={navSectionSx(tone)}>
                   {section.label}
                 </ListSubheader>
               )
@@ -62,7 +68,7 @@ export function AppSidebar({ collapsed }: AppSidebarProps) {
                     to={route}
                     selected={matchPath({ path: route, end: false }, pathname) !== null}
                     aria-label={collapsed ? label : undefined}
-                    sx={navItemButtonSx(collapsed, accent)}
+                    sx={navItemButtonSx(collapsed, accent, tone)}
                   >
                     <ListItemIcon>
                       <Box className="nav-icon-tile" sx={navIconTileSx(accent)}>

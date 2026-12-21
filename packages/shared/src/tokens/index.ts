@@ -8,6 +8,8 @@ export const BRAND_LOCKUP_PATH = '/logo-lockup.png';
 export const BRAND_MARK_PATH = '/logo-mark.png';
 export const COLOR_MODE_STORAGE_KEY = 'qi.colorMode';
 
+export * from './nav-color';
+
 export {
   AUDIT_LOG_ROUTE,
   NAV_ACCENTS,

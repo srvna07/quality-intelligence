@@ -9,6 +9,7 @@ import ListItemText from '@mui/material/ListItemText';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { API_TOKEN_MAX_DAYS, PASSWORD_MIN_LENGTH } from '@quality-intelligence/shared/tokens';
+import { NavColorPicker } from '../components/layout/nav-color-picker';
 import { PageHeader } from '../components/page-header';
 import { Panel, panelGridSx } from '../components/ui/panel';
 import { qualityMessages } from '../config/quality-messages';
@@ -30,6 +31,9 @@ export default function AccountPage() {
     <>
       <PageHeader title={text.title} subtitle={text.subtitle} />
       <Box sx={panelGridSx(380)}>
+        <Panel title={text.appearanceTitle} subtitle={text.appearanceHelp}>
+          <NavColorPicker />
+        </Panel>
         <PasswordPanel />
         <TokensPanel />
       </Box>

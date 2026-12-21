@@ -1,7 +1,8 @@
-import { alpha, lighten } from '@mui/material/styles';
+import { alpha } from '@mui/material/styles';
 import type { SxProps, Theme } from '@mui/material/styles';
 import type { PastelKey } from '@quality-intelligence/shared/tokens';
 import { fontWeights, radii } from '@quality-intelligence/shared';
+import type { NavTone } from '../../theme/nav-tone';
 
 const SIDEBAR_EXPANDED_WIDTH = 280;
 const SIDEBAR_COLLAPSED_WIDTH = 76;
@@ -13,17 +14,10 @@ const CONTEXT_SWITCHER_MAX_WIDTH_SM = 160;
 const CONTEXT_SWITCHER_MAX_WIDTH_MD = 360;
 const GLASS_OPACITY = 0.78;
 const GLASS_BLUR_PX = 16;
+const DEEP_NAV_HOVER_OPACITY = 0.2;
 const BOUNCE_EASING = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 
 const glassBackground = (theme: Theme) => alpha(theme.palette.background.paper, GLASS_OPACITY);
-
-const SIDEBAR_LIGHT_TINT = 0.86;
-const SIDEBAR_DARK_LIFT = 0.04;
-
-export const sidebarBackground = (theme: Theme) =>
-  theme.palette.mode === 'light'
-    ? lighten(theme.palette.primary.main, SIDEBAR_LIGHT_TINT)
-    : lighten(theme.palette.background.paper, SIDEBAR_DARK_LIFT);
 
 export const layoutRootSx: SxProps<Theme> = {
   display: 'flex',
@@ -81,7 +75,7 @@ export const topBarLogoSx: SxProps<Theme> = {
   },
 };
 
-export const sidebarSx = (collapsed: boolean): SxProps<Theme> => {
+export const sidebarSx = (collapsed: boolean, tone: NavTone): SxProps<Theme> => {
   const width = collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH;
   return {
     width,
@@ -91,12 +85,21 @@ export const sidebarSx = (collapsed: boolean): SxProps<Theme> => {
       width,
       boxSizing: 'border-box',
       overflowX: 'hidden',
-      backgroundColor: sidebarBackground,
+      backgroundColor: tone.background,
+      ...(tone.isDeep && { colorScheme: 'dark' }),
       borderRight: 1,
       borderColor: 'divider',
       transition: (theme: Theme) => theme.transitions.create('width'),
     },
   };
+};
+
+export const sidebarTopSpacerSx: SxProps<Theme> = {
+  position: 'sticky',
+  top: 0,
+  zIndex: 1,
+  flexShrink: 0,
+  bgcolor: 'background.paper',
 };
 
 export const navListSx: SxProps<Theme> = {
@@ -107,7 +110,7 @@ export const navListSx: SxProps<Theme> = {
   gap: 0.25,
 };
 
-export const navSectionSx: SxProps<Theme> = {
+export const navSectionSx = (tone: NavTone): SxProps<Theme> => ({
   bgcolor: 'transparent',
   lineHeight: 2.25,
   px: 1,
@@ -115,8 +118,8 @@ export const navSectionSx: SxProps<Theme> = {
   fontWeight: 700,
   letterSpacing: '0.06em',
   textTransform: 'uppercase',
-  color: 'text.secondary',
-};
+  color: tone.text,
+});
 
 export const navIconTileSx = (accent: PastelKey): SxProps<Theme> => ({
   display: 'grid',
@@ -129,20 +132,26 @@ export const navIconTileSx = (accent: PastelKey): SxProps<Theme> => ({
   transition: `transform 0.35s ${BOUNCE_EASING}, background-color 0.25s ease, color 0.25s ease`,
 });
 
-export const navItemButtonSx = (collapsed: boolean, accent: PastelKey): SxProps<Theme> => ({
+export const navItemButtonSx = (
+  collapsed: boolean,
+  accent: PastelKey,
+  tone: NavTone,
+): SxProps<Theme> => ({
   borderRadius: `${radii.md}px`,
   minHeight: NAV_ITEM_MIN_HEIGHT,
   px: 1.25,
   justifyContent: collapsed ? 'center' : 'flex-start',
-  color: 'text.secondary',
+  color: tone.text,
   transition: `background-color 0.25s ease, color 0.25s ease, transform 0.25s ${BOUNCE_EASING}`,
   '& .MuiListItemIcon-root': {
     minWidth: 0,
     mr: collapsed ? 0 : 1.75,
   },
   '&:hover': {
-    bgcolor: `pastel.${accent}.light`,
-    color: 'text.primary',
+    bgcolor: tone.isDeep
+      ? (theme) => alpha(theme.palette.common.black, DEEP_NAV_HOVER_OPACITY)
+      : `pastel.${accent}.light`,
+    color: tone.isDeep ? tone.text : 'text.primary',
     transform: collapsed ? 'none' : 'translateX(3px)',
   },
   '&:hover .nav-icon-tile': {
@@ -152,7 +161,7 @@ export const navItemButtonSx = (collapsed: boolean, accent: PastelKey): SxProps<
     transform: 'scale(0.97)',
   },
   '&.Mui-selected, &.Mui-selected:hover': {
-    bgcolor: `pastel.${accent}.main`,
+    bgcolor: tone.isDeep || accent === tone.color ? 'background.paper' : `pastel.${accent}.main`,
     color: `pastel.${accent}.dark`,
   },
   '&.Mui-selected .nav-icon-tile': {
