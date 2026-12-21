@@ -2,6 +2,8 @@
 name: Test Scenario Design
 description: Turns a requirement and its analysis into a prioritised set of test scenarios that cover every acceptance criterion.
 outputSchema: testScenarios
+domain: test-design
+category: Scenario design
 ---
 
 # Test Scenario Design

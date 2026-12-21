@@ -242,7 +242,10 @@ describe('requirements, Azure DevOps and skills', () => {
         .get(SKILL_API_ROUTES.list)
         .set(bearer(ctx.tokens.tester))
         .expect(200);
-      expect(list.body).toHaveLength(Object.keys(SKILL_SLUGS).length);
+      // Every workflow skill and standard, plus the knowledge library.
+      const slugs = list.body.map((skill: { slug: string }) => skill.slug);
+      expect(slugs).toEqual(expect.arrayContaining(Object.values(SKILL_SLUGS)));
+      expect(list.body.length).toBeGreaterThan(Object.keys(SKILL_SLUGS).length + 50);
       skillId = list.body.find(
         (skill: { slug: string }) => skill.slug === SKILL_SLUGS.testHealing,
       ).id;
@@ -257,10 +260,11 @@ describe('requirements, Azure DevOps and skills', () => {
         .get(SKILL_API_ROUTES.detail(skillId))
         .set(bearer(ctx.tokens.tester))
         .expect(200);
+      // Admins change platform skills directly; other edits wait for review (see skills-engine).
       const edited = await ctx
         .http()
         .post(SKILL_API_ROUTES.versions(skillId))
-        .set(bearer(ctx.tokens.qa_lead))
+        .set(bearer(ctx.tokens.admin))
         .send({ content: `${original.body.content}\n\nExtra rule.`, changeNote: 'tighten rules' })
         .expect(201);
       expect(edited.body).toMatchObject({ activeVersion: 2, latestVersion: 2 });
@@ -275,7 +279,7 @@ describe('requirements, Azure DevOps and skills', () => {
       const rolledBack = await ctx
         .http()
         .post(SKILL_API_ROUTES.rollback(skillId))
-        .set(bearer(ctx.tokens.qa_lead))
+        .set(bearer(ctx.tokens.admin))
         .send({ versionId: versions.body[1].id })
         .expect(200);
       expect(rolledBack.body).toMatchObject({
@@ -284,10 +288,16 @@ describe('requirements, Azure DevOps and skills', () => {
         content: original.body.content,
       });
 
+      // Switching a platform skill off stops AI steps, so only admins may.
       await ctx
         .http()
         .post(SKILL_API_ROUTES.deactivate(skillId))
         .set(bearer(ctx.tokens.qa_lead))
+        .expect(403);
+      await ctx
+        .http()
+        .post(SKILL_API_ROUTES.deactivate(skillId))
+        .set(bearer(ctx.tokens.admin))
         .expect(200);
       await ctx
         .http()

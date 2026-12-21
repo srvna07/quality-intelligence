@@ -2,6 +2,8 @@
 name: Coverage Analysis
 description: Checks every acceptance criterion of a requirement against its test scenarios and test cases, scores the coverage and proposes scenarios for the gaps.
 outputSchema: coverageAnalysis
+domain: test-design
+category: Coverage analysis
 ---
 
 # Coverage Analysis

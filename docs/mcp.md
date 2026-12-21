@@ -16,6 +16,8 @@ MCP clients such as Claude Desktop or an IDE agent can read projects, requiremen
 | `get_traceability` | `projectId` | Traceability matrix |
 | `get_quality_insights` | `projectId` | Quality score and lists |
 | `get_release_readiness` | `projectId` | Verdict, gates and risk-ranked regression list; usable as a release gate in CI |
+| `list_skills` | `projectId`, `domain?` | Active testing skills (shared and the project's own) with domain, workflow steps, tools and quality score |
+| `recommend_skills` | `projectId`, `stage`, `text` | Which skills Quality Intelligence would apply to an input at a workflow step, with reasons and tool availability |
 | `list_test_runs` | `projectId`, optional `status`, `limit` | Recent runs |
 | `get_test_run` | `projectId`, `runId` | Run with steps, failure and latest investigation |
 | `list_defects` | `projectId`, optional `status` | Defects |

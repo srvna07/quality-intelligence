@@ -6,12 +6,17 @@ import {
   SKILL_FILE_NAME,
 } from '@quality-intelligence/shared/tokens';
 import { AI_OUTPUT_SCHEMAS } from '@quality-intelligence/shared/types';
-import { parseSkillDocument, SkillDocumentError } from './skill-document';
+import { extractSections, parseSkillDocument, slugify, SkillDocumentError } from './skill-document';
 
 const SKILLS_DIR = resolve(process.env.SKILLS_DIR ?? '');
 const EXAMPLE_PATTERN = /```json\n([\s\S]*?)\n```/;
 
-const skillFolders = readdirSync(SKILLS_DIR).filter((folder) => folder !== SHARED_SKILLS_FOLDER);
+/** Workflow skills are the folders whose frontmatter names an output schema. */
+const skillFolders = readdirSync(SKILLS_DIR)
+  .filter((folder) => folder !== SHARED_SKILLS_FOLDER)
+  .filter((folder) =>
+    /\noutputSchema:/.test(readFileSync(join(SKILLS_DIR, folder, SKILL_FILE_NAME), 'utf8')),
+  );
 
 describe('parseSkillDocument', () => {
   it('reads frontmatter and body', () => {
@@ -30,6 +35,16 @@ describe('parseSkillDocument', () => {
     expect(() =>
       parseSkillDocument('---\nname: A\ndescription: B\noutputSchema: nope\n---\n'),
     ).toThrow(SkillDocumentError);
+  });
+
+  it('splits a body into its sections', () => {
+    const sections = extractSections('# Title\n\n## Method\n1. One\n\n## Output\nJSON');
+    expect([...sections.keys()]).toEqual(['Method', 'Output']);
+    expect(sections.get('Method')).toBe('1. One');
+  });
+
+  it('turns names into slugs', () => {
+    expect(slugify('Checkout & Payment Rules!')).toBe('checkout-payment-rules');
   });
 
   it('accepts the shared QA standards without an output schema', () => {

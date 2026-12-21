@@ -66,21 +66,25 @@ export class InsightsService {
   summarize(projectId: string): Promise<QualityInsights> {
     return this.lock.run(`insights:${projectId}`, async () => {
       const metrics = await this.metrics(projectId);
-      const prompt = await this.prompts.load(SKILL_SLUGS.qualityInsights, 'qualityInsights');
+      const stepInput = {
+        qualityScore: metrics.qualityScore,
+        scoreParts: metrics.scoreParts,
+        untestedRequirements: metrics.untestedRequirements.map((item) => item.title),
+        flakyScripts: metrics.flakyScripts.map((item) => `${item.title}: ${item.detail}`),
+        failingScripts: metrics.failingScripts.map((item) => item.title),
+        staleScripts: metrics.staleScripts.map((item) => item.title),
+        pendingReviews: metrics.pendingReviews,
+        failureCategories: metrics.failureCategories,
+        openDefectsBySeverity: metrics.openDefectsBySeverity,
+      };
+      const prompt = await this.prompts.load(SKILL_SLUGS.qualityInsights, 'qualityInsights', {
+        projectId,
+        input: stepInput,
+      });
       const output = await this.llm.generateJson({
         label: 'quality insights',
         system: prompt.system,
-        prompt: buildInputPrompt({
-          qualityScore: metrics.qualityScore,
-          scoreParts: metrics.scoreParts,
-          untestedRequirements: metrics.untestedRequirements.map((item) => item.title),
-          flakyScripts: metrics.flakyScripts.map((item) => `${item.title}: ${item.detail}`),
-          failingScripts: metrics.failingScripts.map((item) => item.title),
-          staleScripts: metrics.staleScripts.map((item) => item.title),
-          pendingReviews: metrics.pendingReviews,
-          failureCategories: metrics.failureCategories,
-          openDefectsBySeverity: metrics.openDefectsBySeverity,
-        }),
+        prompt: buildInputPrompt(stepInput),
         schema: prompt.schema,
       });
       await this.prisma.insightReport.create({

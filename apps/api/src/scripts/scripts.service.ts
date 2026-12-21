@@ -214,18 +214,23 @@ export class ScriptsService {
       });
       this.assertReachable(exploration.blockedStatus, environment.baseUrl);
 
+      const stepInput = {
+        ...goal,
+        explorationLog: exploration.steps,
+        explorationSummary: exploration.summary,
+      };
       const prompt = await this.prompts.load(
         SKILL_SLUGS.playwrightPythonScript,
         'playwrightScript',
+        {
+          projectId,
+          input: stepInput,
+        },
       );
       const output = await this.llm.generateJson({
         label: 'script generator',
         system: prompt.system,
-        prompt: buildInputPrompt({
-          ...goal,
-          explorationLog: exploration.steps,
-          explorationSummary: exploration.summary,
-        }),
+        prompt: buildInputPrompt(stepInput),
         schema: generatedScriptSchema,
       });
 
@@ -278,16 +283,20 @@ export class ScriptsService {
       });
       this.assertReachable(exploration.blockedStatus, environment.baseUrl);
 
-      const prompt = await this.prompts.load(SKILL_SLUGS.testHealing, 'testHealing');
+      const stepInput = {
+        currentScript: baseVersion.code,
+        ...goal,
+        explorationLog: exploration.steps,
+        explorationSummary: exploration.summary,
+      };
+      const prompt = await this.prompts.load(SKILL_SLUGS.testHealing, 'testHealing', {
+        projectId,
+        input: stepInput,
+      });
       const output = await this.llm.generateJson({
         label: 'script healer',
         system: prompt.system,
-        prompt: buildInputPrompt({
-          currentScript: baseVersion.code,
-          ...goal,
-          explorationLog: exploration.steps,
-          explorationSummary: exploration.summary,
-        }),
+        prompt: buildInputPrompt(stepInput),
         schema: healedScriptSchema,
       });
 

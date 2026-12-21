@@ -1,4 +1,4 @@
-import { readFile } from 'fs/promises';
+import { readdir, readFile, stat } from 'fs/promises';
 import { join, resolve } from 'path';
 import type { PrismaClient, SkillKind, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -31,20 +31,39 @@ interface SkillSource {
   path: string;
 }
 
-const skillSources = (skillsDir: string): SkillSource[] => [
-  ...Object.values(SKILL_SLUGS)
-    .filter((slug) => slug !== SKILL_SLUGS.qaStandards)
-    .map((slug) => ({
-      slug,
-      kind: 'skill' as const,
-      path: join(skillsDir, slug, SKILL_FILE_NAME),
-    })),
-  {
+const SEEDED_NOTE = 'Seeded from the skills folder';
+const UPDATED_NOTE = 'Updated from the skills folder';
+
+const exists = (path: string) =>
+  stat(path).then(
+    () => true,
+    () => false,
+  );
+
+/**
+ * Every folder in the skills directory with a SKILL.md is a skill: a workflow skill when its
+ * frontmatter names an output schema, a knowledge skill otherwise. The shared folder holds the
+ * QA standards every step uses.
+ */
+async function skillSources(skillsDir: string): Promise<SkillSource[]> {
+  const folders = (await readdir(skillsDir, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory() && entry.name !== SHARED_SKILLS_FOLDER)
+    .map((entry) => entry.name)
+    .sort();
+  const sources: SkillSource[] = [];
+  for (const slug of folders) {
+    const path = join(skillsDir, slug, SKILL_FILE_NAME);
+    if (!(await exists(path))) continue;
+    const { frontmatter } = parseSkillDocument(await readFile(path, 'utf8'));
+    sources.push({ slug, kind: frontmatter.outputSchema ? 'skill' : 'knowledge', path });
+  }
+  sources.push({
     slug: SKILL_SLUGS.qaStandards,
     kind: 'standard',
     path: join(skillsDir, SHARED_SKILLS_FOLDER, QA_STANDARDS_FILE_NAME),
-  },
-];
+  });
+  return sources;
+}
 
 export function readSeedEnv(): SeedEnv {
   const result = seedEnvSchema.safeParse(process.env);
@@ -85,16 +104,68 @@ export async function seedUser(
   console.log('Seed user created');
 }
 
+/**
+ * A skill already in the database gets the folder's content as a new version only while its
+ * active version is still one the seed wrote; edits made in the app are never overwritten.
+ */
+async function updateSeededSkill(
+  prisma: PrismaClient,
+  skillId: string,
+  slug: string,
+  content: string,
+): Promise<void> {
+  const skill = await prisma.skill.findUniqueOrThrow({
+    where: { id: skillId },
+    select: { activeVersion: { select: { content: true, changeNote: true } } },
+  });
+  const active = skill.activeVersion;
+  if (active?.content === content) {
+    console.log(`Skill ${slug} is up to date`);
+    return;
+  }
+  if (active && active.changeNote !== SEEDED_NOTE && active.changeNote !== UPDATED_NOTE) {
+    console.log(`Skill ${slug} was edited in the app, keeping that version`);
+    return;
+  }
+  const { frontmatter } = parseSkillDocument(content);
+  await prisma.$transaction(async (tx) => {
+    const latest = await tx.skillVersion.findFirst({
+      where: { skillId },
+      orderBy: { version: 'desc' },
+      select: { version: true },
+    });
+    const version = await tx.skillVersion.create({
+      data: {
+        skillId,
+        version: (latest?.version ?? 0) + 1,
+        content,
+        outputSchema: frontmatter.outputSchema ?? null,
+        changeNote: UPDATED_NOTE,
+      },
+    });
+    await tx.skill.update({
+      where: { id: skillId },
+      data: {
+        activeVersionId: version.id,
+        name: frontmatter.name,
+        description: frontmatter.description,
+        isProtected: true,
+      },
+    });
+  });
+  console.log(`Skill ${slug} updated`);
+}
+
 async function seedSkill(prisma: PrismaClient, source: SkillSource) {
+  const content = (await readFile(source.path, 'utf8')).trim();
   const existing = await prisma.skill.findUnique({
     where: { slug: source.slug },
     select: { id: true },
   });
   if (existing) {
-    console.log(`Skill ${source.slug} already exists, skipping`);
+    await updateSeededSkill(prisma, existing.id, source.slug, content);
     return;
   }
-  const content = (await readFile(source.path, 'utf8')).trim();
   const { frontmatter } = parseSkillDocument(content);
   await prisma.$transaction(async (tx) => {
     const skill = await tx.skill.create({
@@ -103,6 +174,7 @@ async function seedSkill(prisma: PrismaClient, source: SkillSource) {
         kind: source.kind,
         name: frontmatter.name,
         description: frontmatter.description,
+        isProtected: true,
       },
     });
     const version = await tx.skillVersion.create({
@@ -111,7 +183,7 @@ async function seedSkill(prisma: PrismaClient, source: SkillSource) {
         version: 1,
         content,
         outputSchema: frontmatter.outputSchema ?? null,
-        changeNote: 'Seeded from the skills folder',
+        changeNote: SEEDED_NOTE,
       },
     });
     await tx.skill.update({ where: { id: skill.id }, data: { activeVersionId: version.id } });
@@ -120,7 +192,7 @@ async function seedSkill(prisma: PrismaClient, source: SkillSource) {
 }
 
 export async function seedSkills(prisma: PrismaClient, skillsDir: string) {
-  for (const source of skillSources(resolve(skillsDir))) {
+  for (const source of await skillSources(resolve(skillsDir))) {
     await seedSkill(prisma, source);
   }
 }

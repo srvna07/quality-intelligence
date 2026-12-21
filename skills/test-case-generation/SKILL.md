@@ -2,6 +2,8 @@
 name: Test Case Generation
 description: Expands one approved test scenario into precise, executable manual test cases with steps, expected results and test data.
 outputSchema: testCases
+domain: test-design
+category: Test case design
 ---
 
 # Test Case Generation

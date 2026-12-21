@@ -60,6 +60,9 @@ The API validates every value at startup and refuses to start with a list of wha
 |---|---|---|
 | `GITHUB_API_URL` | `https://api.github.com` | Use `https://HOST/api/v3` for GitHub Enterprise Server |
 | `MCP_SERVER_ENABLED` | `true` | Serves the read-only MCP endpoint at `/api/v1/mcp` |
+| `SECURITY_TESTING_ENABLED` | `false` | Security testing tools (OWASP ZAP) stay *not authorised* in the skill tool registry unless this is `true` |
+| `SECURITY_TESTING_ALLOWED_HOSTS` | empty | Comma-separated hosts you own and may scan; required with `SECURITY_TESTING_ENABLED` |
+| `ZAP_API_URL` | unset | Address of an OWASP ZAP daemon; without it ZAP shows as *not configured* |
 
 Azure DevOps organisation URLs are set per integration in the app.
 

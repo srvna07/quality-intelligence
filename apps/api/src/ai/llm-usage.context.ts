@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'async_hooks';
-import type { LlmUsage } from './llm.types';
+import type { LlmUsage, SkillUse } from './llm.types';
 
 const storage = new AsyncLocalStorage<LlmUsage>();
 
@@ -9,6 +9,7 @@ export const emptyUsage = (): LlmUsage => ({
   completionTokens: 0,
   retries: 0,
   model: null,
+  skillUses: [],
 });
 
 /** Runs work with a fresh usage counter that every LLM call inside it adds to. */
@@ -34,4 +35,12 @@ export function recordLlmUsage(entry: {
 export function recordLlmRetry(): void {
   const usage = storage.getStore();
   if (usage) usage.retries += 1;
+}
+
+/** Notes skills loaded inside an AI job. Returns false outside a job, so the caller records them. */
+export function recordSkillUses(uses: SkillUse[]): boolean {
+  const usage = storage.getStore();
+  if (!usage) return false;
+  usage.skillUses.push(...uses);
+  return true;
 }

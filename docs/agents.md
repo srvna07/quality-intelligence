@@ -17,6 +17,8 @@ Every AI step uses `LlmService` with a skill as its system prompt and a Zod sche
 | Defect report | `defect-report` | `defectReport` | Failure investigation |
 | Quality briefing | `quality-insights` | `qualityInsights` | Quality Insights |
 
+Each step also gets the **knowledge skills** that fit its input (69 ship with the platform: boundary values, OWASP API checks, WCAG, performance, data, AI testing and more). The router picks them per input and per agent, adds tool availability, and every load is recorded. See [skills-engine.md](skills-engine.md).
+
 Deterministic work stays in code: the traceability matrix, quality score, flakiness score, run history and status rules are computed, not generated, so the numbers are reproducible. The AI explains and suggests on top of them.
 
 ## Failure investigation (LangGraph)

@@ -33,7 +33,7 @@ The web app only ever talks to the API. The API never holds the Gemini key; it a
 
 `LlmService` is the only code that talks to a model. It calls the LiteLLM gateway with the `openai` SDK (any OpenAI-compatible gateway works), asks for JSON, validates every answer against a Zod schema from `packages/shared`, and retries with the validation errors as feedback. Transient errors (408, 429, 5xx, connection failures) are retried with backoff; other errors become a clear 502. Each call records model and token use into the AI job that triggered it.
 
-Prompts are built from versioned skills (`skills/*/SKILL.md`, editable in the app) plus shared QA standards. See [agents.md](agents.md).
+Prompts are built from versioned skills (`skills/*/SKILL.md`, editable in the app) plus shared QA standards. A router adds the knowledge skills that fit each input (BM25 over skill metadata plus trigger phrases, tags and priority, filtered by the agent's workflow steps and the project), states which tools are available, and records every load as a skill execution with the AI job's outcome. See [agents.md](agents.md) and [skills-engine.md](skills-engine.md).
 
 ## AI jobs
 

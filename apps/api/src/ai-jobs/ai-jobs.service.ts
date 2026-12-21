@@ -139,12 +139,15 @@ export class AiJobsService implements OnModuleInit {
     const tracked = trackLlmUsage(work);
     const settled = tracked.result.then(
       async (result) => {
-        await this.finish(row.id, startedAt, tracked.usage, { status: 'succeeded', result });
+        await this.finish(row.id, projectId, startedAt, tracked.usage, {
+          status: 'succeeded',
+          result,
+        });
         return null;
       },
       async (error: unknown) => {
         this.logger.warn(`${kind} job ${row.id} failed: ${errorSummary(error)}`);
-        await this.finish(row.id, startedAt, tracked.usage, {
+        await this.finish(row.id, projectId, startedAt, tracked.usage, {
           status: 'failed',
           error: toJobError(error),
         });
@@ -251,6 +254,7 @@ export class AiJobsService implements OnModuleInit {
 
   private async finish(
     jobId: string,
+    projectId: string,
     startedAt: number,
     usage: LlmUsage,
     outcome: { status: 'succeeded'; result: unknown } | { status: 'failed'; error: AiJobError },
@@ -276,6 +280,32 @@ export class AiJobsService implements OnModuleInit {
       .catch((error: unknown) => {
         // A job deleted after a fast failure has nothing left to update.
         this.logger.debug(`AI job ${jobId} could not be updated (${errorSummary(error)})`);
+      });
+    await this.recordSkillExecutions(jobId, projectId, usage, outcome.status);
+  }
+
+  /** Every skill the job loaded becomes an execution with the job's outcome. */
+  private async recordSkillExecutions(
+    jobId: string,
+    projectId: string,
+    usage: LlmUsage,
+    status: 'succeeded' | 'failed',
+  ): Promise<void> {
+    if (usage.skillUses.length === 0) return;
+    const exists = await this.prisma.aiJob.count({ where: { id: jobId } });
+    await this.prisma.skillExecution
+      .createMany({
+        data: usage.skillUses.map((use) => ({
+          ...use,
+          status,
+          aiJobId: exists > 0 ? jobId : null,
+          projectId,
+        })),
+      })
+      .catch((error: unknown) => {
+        this.logger.warn(
+          `Skill executions for job ${jobId} were not saved (${errorSummary(error)})`,
+        );
       });
   }
 }

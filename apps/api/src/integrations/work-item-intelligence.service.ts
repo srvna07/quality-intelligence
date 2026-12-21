@@ -81,24 +81,28 @@ export class WorkItemIntelligenceService {
   assess(projectId: string, requirementId: string): Promise<WorkItemAssessment> {
     return this.lock.run(`assess:${requirementId}`, async () => {
       const requirement = await this.requirements.get(projectId, requirementId);
-      const prompt = await this.prompts.load(SKILL_SLUGS.workItemAssessment, 'workItemAssessment');
+      const stepInput = {
+        workItem: {
+          source: requirement.source,
+          type: requirement.workItemType ?? 'Requirement',
+          title: requirement.title,
+          description: requirement.description,
+          acceptanceCriteria: splitCriteria(requirement.acceptanceCriteria),
+          state: requirement.externalState ?? null,
+          priority: requirement.priority,
+          labels: requirement.tags,
+          comments: requirement.comments ?? [],
+          relations: requirement.relations ?? [],
+        },
+      };
+      const prompt = await this.prompts.load(SKILL_SLUGS.workItemAssessment, 'workItemAssessment', {
+        projectId,
+        input: stepInput,
+      });
       const output = await this.llm.generateJson({
         label: 'work item assessment',
         system: prompt.system,
-        prompt: buildInputPrompt({
-          workItem: {
-            source: requirement.source,
-            type: requirement.workItemType ?? 'Requirement',
-            title: requirement.title,
-            description: requirement.description,
-            acceptanceCriteria: splitCriteria(requirement.acceptanceCriteria),
-            state: requirement.externalState ?? null,
-            priority: requirement.priority,
-            labels: requirement.tags,
-            comments: requirement.comments ?? [],
-            relations: requirement.relations ?? [],
-          },
-        }),
+        prompt: buildInputPrompt(stepInput),
         schema: prompt.schema,
       });
       const row = await this.prisma.workItemAssessment.create({
@@ -178,33 +182,37 @@ export class WorkItemIntelligenceService {
       });
     }
 
-    const prompt = await this.prompts.load(SKILL_SLUGS.duplicateDetection, 'duplicateDetection');
+    const stepInput = {
+      defect: {
+        title: defect.title,
+        summary: defect.summary,
+        stepsToReproduce: defect.stepsToReproduce,
+        expectedResult: defect.expectedResult,
+        actualResult: defect.actualResult,
+      },
+      candidates: [
+        ...remote.map((bug) => ({
+          key: `${REMOTE_PREFIX}${bug.number}`,
+          title: bug.title,
+          state: bug.state,
+          excerpt: bug.body,
+        })),
+        ...local.map(({ row }) => ({
+          key: `${LOCAL_PREFIX}${row.id}`,
+          title: row.title,
+          state: row.status,
+          excerpt: row.summary.slice(0, 1500),
+        })),
+      ],
+    };
+    const prompt = await this.prompts.load(SKILL_SLUGS.duplicateDetection, 'duplicateDetection', {
+      projectId,
+      input: stepInput,
+    });
     const output = await this.llm.generateJson({
       label: 'duplicate detection',
       system: prompt.system,
-      prompt: buildInputPrompt({
-        defect: {
-          title: defect.title,
-          summary: defect.summary,
-          stepsToReproduce: defect.stepsToReproduce,
-          expectedResult: defect.expectedResult,
-          actualResult: defect.actualResult,
-        },
-        candidates: [
-          ...remote.map((bug) => ({
-            key: `${REMOTE_PREFIX}${bug.number}`,
-            title: bug.title,
-            state: bug.state,
-            excerpt: bug.body,
-          })),
-          ...local.map(({ row }) => ({
-            key: `${LOCAL_PREFIX}${row.id}`,
-            title: row.title,
-            state: row.status,
-            excerpt: row.summary.slice(0, 1500),
-          })),
-        ],
-      }),
+      prompt: buildInputPrompt(stepInput),
       schema: prompt.schema,
     });
 

@@ -53,27 +53,31 @@ export class CoverageService {
         this.testDesign.latestAnalysis(projectId, requirementId),
         this.testDesign.listScenarios(projectId, { requirementId }),
       ]);
-      const prompt = await this.prompts.load(SKILL_SLUGS.coverageAnalysis, 'coverageAnalysis');
+      const stepInput = {
+        requirement: {
+          title: requirement.title,
+          description: requirement.description,
+          acceptanceCriteria: splitCriteria(requirement.acceptanceCriteria),
+          priority: requirement.priority,
+        },
+        analysis: analysis?.content ?? null,
+        scenarios: scenarios.map((scenario: TestScenario) => ({
+          title: scenario.title,
+          type: scenario.type,
+          priority: scenario.priority,
+          status: scenario.status,
+          coveredCriteria: scenario.coveredCriteria,
+          testCases: scenario.testCaseCount,
+        })),
+      };
+      const prompt = await this.prompts.load(SKILL_SLUGS.coverageAnalysis, 'coverageAnalysis', {
+        projectId,
+        input: stepInput,
+      });
       const output = await this.llm.generateJson({
         label: 'coverage analysis',
         system: prompt.system,
-        prompt: buildInputPrompt({
-          requirement: {
-            title: requirement.title,
-            description: requirement.description,
-            acceptanceCriteria: splitCriteria(requirement.acceptanceCriteria),
-            priority: requirement.priority,
-          },
-          analysis: analysis?.content ?? null,
-          scenarios: scenarios.map((scenario: TestScenario) => ({
-            title: scenario.title,
-            type: scenario.type,
-            priority: scenario.priority,
-            status: scenario.status,
-            coveredCriteria: scenario.coveredCriteria,
-            testCases: scenario.testCaseCount,
-          })),
-        }),
+        prompt: buildInputPrompt(stepInput),
         schema: prompt.schema,
       });
       const row = await this.prisma.coverageReport.create({

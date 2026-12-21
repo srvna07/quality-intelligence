@@ -64,4 +64,15 @@ export interface LlmUsage {
   /** Attempts that failed and were retried (transient errors or output that failed validation). */
   retries: number;
   model: string | null;
+  /** Skills loaded into prompts during the work, recorded as executions when the job ends. */
+  skillUses: SkillUse[];
+}
+
+export interface SkillUse {
+  skillId: string;
+  versionId: string;
+  stage: string;
+  role: 'primary' | 'supporting';
+  score: number | null;
+  reasons: string[];
 }
