@@ -8,6 +8,14 @@ ENV_USERNAME = "QI_TEST_USERNAME"
 ENV_PASSWORD = "QI_TEST_PASSWORD"
 
 VIEWPORT = {"width": 1280, "height": 800}
+
+# Pages count as loaded once their HTML is parsed. Waiting for the "load" event also waits for
+# every image, font, chat widget and tracker, which on busy storefronts can take longer than
+# the timeout even though the page is usable. Scripts still wait for the elements they need.
+NAVIGATION_WAIT_UNTIL = "domcontentloaded"
+NAVIGATION_TIMEOUT_MS = 45_000
+ACTION_TIMEOUT_MS = 15_000
+SCREENSHOT_TIMEOUT_MS = 10_000
 SCREENCAST_FORMAT = "jpeg"
 SCREENCAST_QUALITY = 60
 SCREENCAST_EVERY_NTH_FRAME = 2

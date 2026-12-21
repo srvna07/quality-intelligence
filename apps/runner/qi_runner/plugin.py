@@ -7,6 +7,7 @@ import pytest
 from playwright.sync_api import Browser, BrowserContext, Frame, Page, Playwright, sync_playwright
 
 from . import events
+from .navigation import apply_navigation_defaults
 from .settings import (
     FAILURE_SCREENSHOT_FILE,
     FINAL_SCREENSHOT_FILE,
@@ -14,6 +15,7 @@ from .settings import (
     SCREENCAST_EVERY_NTH_FRAME,
     SCREENCAST_FORMAT,
     SCREENCAST_QUALITY,
+    SCREENSHOT_TIMEOUT_MS,
     TRACE_FILE,
     TRACEBACK_MAX_CHARS,
     VIDEO_DIR,
@@ -33,6 +35,16 @@ class Credentials:
 _pages: dict[str, Page] = {}
 
 StepRunner = Callable[[str], AbstractContextManager[None]]
+
+
+def _screenshot(page: Page, path: str, artifact_name: str) -> None:
+    """Captures what the page shows now; a page that is still loading never holds up the run."""
+    try:
+        page.screenshot(path=path, timeout=SCREENSHOT_TIMEOUT_MS, animations="disabled", caret="hide")
+    except Exception as error:
+        events.log(f"Screenshot skipped: {str(error).splitlines()[0][:MESSAGE_MAX_CHARS]}")
+        return
+    events.emit("artifact", artifact={"kind": "screenshot", "name": artifact_name})
 
 
 def _emit_step(title: str, status: str, started: float) -> None:
@@ -112,7 +124,7 @@ def context(browser: Browser, run_settings: RunSettings) -> Iterator[BrowserCont
 
 @pytest.fixture
 def page(context: BrowserContext, request: pytest.FixtureRequest, run_settings: RunSettings) -> Iterator[Page]:
-    instance = context.new_page()
+    instance = apply_navigation_defaults(context.new_page())
     _pages[request.node.nodeid] = instance
     session = context.new_cdp_session(instance)
 
@@ -146,8 +158,7 @@ def page(context: BrowserContext, request: pytest.FixtureRequest, run_settings: 
     except Exception:
         pass
     if not instance.is_closed():
-        instance.screenshot(path=str(run_settings.output_dir / FINAL_SCREENSHOT_FILE))
-        events.emit("artifact", artifact={"kind": "screenshot", "name": FINAL_SCREENSHOT_FILE})
+        _screenshot(instance, str(run_settings.output_dir / FINAL_SCREENSHOT_FILE), FINAL_SCREENSHOT_FILE)
     _pages.pop(request.node.nodeid, None)
 
 
@@ -161,8 +172,7 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo) -> Itera
     if opened is None or opened.is_closed():
         return
     settings = load_settings()
-    opened.screenshot(path=str(settings.output_dir / FAILURE_SCREENSHOT_FILE))
-    events.emit("artifact", artifact={"kind": "screenshot", "name": FAILURE_SCREENSHOT_FILE})
+    _screenshot(opened, str(settings.output_dir / FAILURE_SCREENSHOT_FILE), FAILURE_SCREENSHOT_FILE)
 
 
 def pytest_runtest_logreport(report: pytest.TestReport) -> None:

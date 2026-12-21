@@ -91,6 +91,9 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install -r requirements.txt
           PLAYWRIGHT_BROWSERS_PATH=../../.playwright-browsers .venv/bin/python -m playwright install --with-deps chromium
+      - name: Runner unit tests
+        working-directory: apps/runner
+        run: .venv/bin/python -m pytest tests -q -p no:cacheprovider
       - name: Install Chromium for the Playwright MCP planner
         working-directory: apps/api
         run: |
